@@ -1,11 +1,15 @@
 "use client";
 import React, { useEffect, useState } from "react";
-import ScrollVelocity from "./blocks/TextAnimations/ScrollVelocity/ScrollVelocity";
+import { useTheme } from "next-themes";
 import { getProvider } from "@/lib/content/provider";
 
 const SkillsMarque: React.FC = () => {
+    const { theme } = useTheme();
     const [isDarkMode, setIsDarkMode] = useState(true);
 
+    useEffect(() => {
+        setIsDarkMode(theme === "dark");
+    }, [theme]);
     const [skillsString, setSkillsString] = useState<string>("Loading...");
 
     useEffect(() => {
@@ -15,25 +19,6 @@ const SkillsMarque: React.FC = () => {
             setSkillsString(profile.skills.join(" ● ") + " ● ");
         };
         fetchSkills();
-    }, []);
-    // Detect theme changes
-    useEffect(() => {
-        const checkTheme = () => {
-            const isDark = document.documentElement.classList.contains('dark');
-            setIsDarkMode(isDark);
-        };
-
-        // Initial check
-        checkTheme();
-
-        // Watch for theme changes
-        const observer = new MutationObserver(checkTheme);
-        observer.observe(document.documentElement, {
-            attributes: true,
-            attributeFilter: ['class']
-        });
-
-        return () => observer.disconnect();
     }, []);
 
     return (

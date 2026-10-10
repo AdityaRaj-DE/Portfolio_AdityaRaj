@@ -4,7 +4,7 @@
 */
 
 import React, { useRef, useState, useEffect } from "react";
-
+import { useTheme } from "next-themes";
 interface Position {
   x: number;
   y: number;
@@ -24,27 +24,12 @@ const SpotlightCard: React.FC<SpotlightCardProps> = ({
   const [isFocused, setIsFocused] = useState<boolean>(false);
   const [position, setPosition] = useState<Position>({ x: 0, y: 0 });
   const [opacity, setOpacity] = useState<number>(0);
+  const { theme } = useTheme();
   const [isLightMode, setIsLightMode] = useState(false);
 
-  // Detect theme changes
   useEffect(() => {
-    const checkTheme = () => {
-      const isLight = document.documentElement.classList.contains('light');
-      setIsLightMode(isLight);
-    };
-
-    // Initial check
-    checkTheme();
-
-    // Watch for theme changes
-    const observer = new MutationObserver(checkTheme);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class']
-    });
-
-    return () => observer.disconnect();
-  }, []);
+    setIsLightMode(theme === "light");
+  }, [theme]);
 
   const handleMouseMove: React.MouseEventHandler<HTMLDivElement> = (e) => {
     if (!divRef.current || isFocused) return;
