@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+"use client";
+import { useEffect, useRef, useState } from "react";
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
@@ -51,7 +52,8 @@ const Footer = () => {
     return () => ctx.revert();
   }, []);
 
-  const currentYear = new Date().getFullYear();
+  const [currentYear, setCurrentYear] = useState(2024);
+  useEffect(() => { setCurrentYear(new Date().getFullYear()); }, []);
 
   return (
     <footer ref={footerRef} className="border-t pb-8 border-[#222222] border-2 px-2 sm:px-4 md:px-8">

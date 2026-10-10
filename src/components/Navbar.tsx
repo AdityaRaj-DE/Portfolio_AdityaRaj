@@ -1,4 +1,5 @@
-import { HashLink as Link } from "react-router-hash-link";
+"use client";
+import Link from "next/link";
 import { useCallback, useEffect, useRef } from "react";
 import gsap from 'gsap';
 import ToggleMode from './ToggleMode';
@@ -22,7 +23,7 @@ const NavBar = () => {
       const timeElapsed = currentTime - start;
       const progress = Math.min(timeElapsed / duration, 1);
       
-      // Easing function for smooth animation
+      // Easing function for  animation
       const easeInOutCubic = (t: number) => {
         return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
       };
@@ -131,9 +132,9 @@ const NavBar = () => {
         
         <li ref={(el) => { navLinksRef.current[0] = el; }}>
           <Link
-            smooth
-            to="#home"
-            scroll={scrollWithOffset}
+            
+            href="#home"
+            
             className="py-2 lg:text-xl  text-xs px-2 rounded-full hover:text-zinc-200 transition-colors duration-300"
           >
             Home
@@ -141,9 +142,9 @@ const NavBar = () => {
         </li>
         <li ref={(el) => { navLinksRef.current[1] = el; }}>
           <Link
-            smooth
-            to="#skills"
-            scroll={scrollWithOffset}
+            
+            href="#skills"
+            
             className="py-2 lg:text-xl text-xs px-2 rounded-full hover:text-zinc-200 transition-colors duration-300"
           >
             Skills
@@ -151,9 +152,9 @@ const NavBar = () => {
         </li>
         <li ref={(el) => { navLinksRef.current[2] = el; }}>
           <Link
-            smooth
-            to="#projects"
-            scroll={scrollWithOffset}
+            
+            href="#projects"
+            
             className="py-2 lg:text-xl text-xs px-2 rounded-full hover:text-zinc-200 transition-colors duration-300"
           >
             Projects
@@ -161,9 +162,9 @@ const NavBar = () => {
         </li>
         <li ref={(el) => { navLinksRef.current[3] = el; }}>
           <Link
-            smooth
-            to="#contact"
-            scroll={scrollWithOffset}
+            
+            href="#contact"
+            
             className="py-2 lg:text-xl text-xs px-2 rounded-full hover:text-zinc-200 transition-colors duration-300"
           >
             Contact
@@ -171,7 +172,7 @@ const NavBar = () => {
         </li>
         <li ref={(el) => { navLinksRef.current[4] = el; }}>
           <Link
-            to="/Resume.pdf"
+            href="/Resume.pdf"
             className="py-2 lg:text-xl text-xs px-2 rounded-full hover:text-zinc-200 transition-colors duration-300"
             target="_blank"
             rel="noopener noreferrer"

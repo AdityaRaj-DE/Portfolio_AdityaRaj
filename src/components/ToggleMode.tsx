@@ -1,4 +1,5 @@
-import { useTheme } from "./ThemeProvider";
+"use client";
+import { useTheme } from "next-themes";
 import { useEffect, useRef } from "react";
 import gsap from 'gsap';
 

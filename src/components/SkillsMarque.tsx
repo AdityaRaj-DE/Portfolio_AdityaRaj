@@ -1,5 +1,6 @@
+"use client";
 import React, { useEffect, useState } from "react";
-import ScrollVelocity from "../blocks/TextAnimations/ScrollVelocity/ScrollVelocity";
+import ScrollVelocity from "./blocks/TextAnimations/ScrollVelocity/ScrollVelocity";
 
 const SkillsMarque: React.FC = () => {
     const [isDarkMode, setIsDarkMode] = useState(true);
