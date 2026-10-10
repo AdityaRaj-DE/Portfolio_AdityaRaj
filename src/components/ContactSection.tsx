@@ -6,7 +6,7 @@ import ShinyText from "./blocks/TextAnimations/ShinyText/ShinyText";
 import SpotlightCard from "./blocks/Components/SpotlightCard/SpotlightCard";
 import { getProvider } from '@/lib/content/provider';
 import { Profile } from '@/lib/content/types';
-import { Link as LinkIcon, Mail } from 'lucide-react';
+import { Github, Linkedin, Link as LinkIcon, Mail } from 'lucide-react';
 
 
 gsap.registerPlugin(ScrollTrigger);
@@ -75,7 +75,7 @@ const ContactSection = () => {
               {profile.socials.map((social, idx) => (
                 <div key={idx} ref={(el) => { socialLinksRef.current[idx] = el; }} className="flex flex-row p-1 justify-center hover:scale-110 transition-all duration-300 items-center">
                   <a href={social.url} target="_blank" rel="noopener noreferrer" className="h-16 w-16 bg-[#222222] rounded-2xl flex items-center justify-center text-[#aaaaaa] hover:text-white">
-                    {social.icon === 'github' ? <LinkIcon size={32} /> : <LinkIcon size={32} />}
+                    {social.icon === 'github' ? <Github size={32} /> : social.icon === 'linkedin' ? <Linkedin size={32} /> : <LinkIcon size={32} />}
                   </a>
                 </div>
               ))}
