@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { getProvider } from "@/lib/content/provider";
+import ScrollVelocity from "./blocks/TextAnimations/ScrollVelocity/ScrollVelocity";
 
 const SkillsMarque: React.FC = () => {
     const { theme } = useTheme();

@@ -5,7 +5,8 @@ import ShinyText from './blocks/TextAnimations/ShinyText/ShinyText';
 import SpotlightCard from './blocks/Components/SpotlightCard/SpotlightCard';
 import { getProvider } from '@/lib/content/provider';
 import { Profile } from '@/lib/content/types';
-import { Github, Linkedin, Link as LinkIcon, Mail } from 'lucide-react';
+import { Link as LinkIcon, Mail } from 'lucide-react';
+import { FaGithub, FaLinkedin } from 'react-icons/fa';
 
 
 const HomeHero = () => {
@@ -62,7 +63,7 @@ const HomeHero = () => {
             {profile.socials.map((social, idx) => (
               <h1 key={idx} className="w-fit text-[#aaaaaa] rounded-2xl py-2 px-2 bg-[#222222] hover:scale-105 transition-all duration-300 -z-0">
                 <a href={social.url} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center p-1">
-                  {social.icon === 'github' ? <Github size={24} /> : social.icon === 'linkedin' ? <Linkedin size={24} /> : <LinkIcon size={24} />}
+                  {social.icon === 'github' ? <FaGithub size={24} /> : social.icon === 'linkedin' ? <FaLinkedin size={24} /> : <LinkIcon size={24} />}
                 </a>
               </h1>
             ))}
