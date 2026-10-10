@@ -30,3 +30,12 @@ export const ProjectSchema = z.object({
   liveUrl: z.string().url().optional(),
 });
 
+export const ExperienceSchema = z.object({
+  id: z.string(),
+  role: z.string(),
+  company: z.string(),
+  startDate: z.string(),
+  endDate: z.string().optional(),
+  description: z.string(),
+  technologies: z.array(z.string()).optional(),
+});

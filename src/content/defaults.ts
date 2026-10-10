@@ -1,4 +1,4 @@
-import { Profile, Project } from "../lib/content/types";
+import { Profile, Project, Experience } from "../lib/content/types";
 
 export const defaultProfile: Profile = {
   name: "Aditya Raj",
@@ -57,6 +57,66 @@ export const defaultProjects: Project[] = [
     featured: false,
     coverImage: "/images/P4.png",
     repositoryUrl: "https://github.com/AdityaRaj-DE/Numbly_A_Number_Game",
+  },
+  {
+    id: "p5",
+    slug: "geoniti",
+    title: "GeoNiti",
+    summary: "Geospatial data platform and analytics tool",
+    description: "Developed a comprehensive geospatial data platform that scaled to handle 10,000+ data points. Reduced latency by 20% in map rendering and improved data accuracy.",
+    technologies: ["React", "Node.js", "PostgreSQL", "GIS"],
+    featured: true,
+    coverImage: "/images/P1.png",
+  },
+  {
+    id: "p6",
+    slug: "dotup",
+    title: "DotUp",
+    summary: "Startup landing page and dashboard generator",
+    description: "Created a platform for startups to generate optimized landing pages. Supported 100+ concurrent users with an average load time under 1.5 seconds.",
+    technologies: ["Next.js", "Tailwind CSS", "TypeScript"],
+    featured: false,
+    coverImage: "/images/P2.png",
+  },
+  {
+    id: "p7",
+    slug: "pragati",
+    title: "Pragati",
+    summary: "Workflow automation and productivity tool",
+    description: "An internal productivity tool for task management that increased team output by 15% through streamlined workflows.",
+    technologies: ["React", "Express", "MongoDB"],
+    featured: false,
+    coverImage: "/images/P3.png",
+  },
+  {
+    id: "p8",
+    slug: "dupcheck",
+    title: "DupCheck",
+    summary: "Document duplication detection engine",
+    description: "Implemented a fast duplicate detection engine for text documents using advanced algorithms, processing over 500 documents per minute.",
+    technologies: ["Python", "React", "FastAPI"],
+    featured: false,
+    coverImage: "/images/P4.png",
+  }
+];
+
+export const defaultExperience: Experience[] = [
+  {
+    id: "e1",
+    role: "Full Stack Developer Intern",
+    company: "Tech Solutions Inc.",
+    startDate: "2023-06",
+    endDate: "2023-12",
+    description: "Developed and maintained web applications using React and Node.js. Improved API response times by 30% and implemented new features for client dashboards.",
+    technologies: ["React", "Node.js", "TypeScript", "SQL"]
+  },
+  {
+    id: "e2",
+    role: "Freelance Web Developer",
+    company: "Self-Employed",
+    startDate: "2022-01",
+    description: "Built custom websites and web applications for small businesses. Focused on responsive design, SEO optimization, and performance.",
+    technologies: ["HTML", "CSS", "JavaScript", "React"]
   }
 ];
 

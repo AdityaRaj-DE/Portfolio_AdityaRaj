@@ -1,5 +1,5 @@
-import { ContentProvider, Profile, Project } from "./types";
-import { defaultProfile, defaultProjects } from "../../content/defaults";
+import { ContentProvider, Profile, Project, Experience } from "./types";
+import { defaultProfile, defaultProjects, defaultExperience } from "../../content/defaults";
 
 // A mock API client that throws and falls back to default content (Phase 5 resilience)
 export class ApiContentProvider implements ContentProvider {
@@ -34,6 +34,15 @@ export class ApiContentProvider implements ContentProvider {
     } catch (e) {
       console.warn(`Failed to fetch project ${slug} from API, falling back to local content`, e);
       return defaultProjects.find((p) => p.slug === slug) || null;
+    }
+  }
+
+  async getExperience(): Promise<Experience[]> {
+    try {
+      throw new Error("API not implemented");
+    } catch (e) {
+      console.warn("Failed to fetch experience from API, falling back to local content", e);
+      return defaultExperience;
     }
   }
 }

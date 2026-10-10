@@ -1,5 +1,5 @@
-import { ContentProvider, Profile, Project } from "./types";
-import { defaultProfile, defaultProjects } from "../../content/defaults";
+import { ContentProvider, Profile, Project, Experience } from "./types";
+import { defaultProfile, defaultProjects, defaultExperience } from "../../content/defaults";
 import { ApiContentProvider } from "./api-client";
 
 class LocalContentProvider implements ContentProvider {
@@ -14,6 +14,10 @@ class LocalContentProvider implements ContentProvider {
   async getProjectBySlug(slug: string): Promise<Project | null> {
     const project = defaultProjects.find((p) => p.slug === slug);
     return project || null;
+  }
+
+  async getExperience(): Promise<Experience[]> {
+    return defaultExperience;
   }
 }
 
