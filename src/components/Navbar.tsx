@@ -171,14 +171,14 @@ const NavBar = () => {
           </Link>
         </li>
         <li ref={(el) => { navLinksRef.current[4] = el; }}>
-          <Link
+          <a
             href="/Resume.pdf"
-            className="py-2 lg:text-xl text-xs px-2 rounded-full hover:text-zinc-200 transition-colors duration-300"
+            className="py-2 lg:text-xl text-xs px-2 rounded-full hover:text-zinc-200 transition-colors duration-300 block"
             target="_blank"
             rel="noopener noreferrer"
           >
             Resume
-          </Link>
+          </a>
         </li>
         <li ref={toggleRef}>
           <ToggleMode />
