@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import gsap from 'gsap';
 import ToggleMode from './ToggleMode';
 
@@ -8,38 +8,6 @@ const NavBar = () => {
   const navRef = useRef<HTMLElement>(null);
   const navLinksRef = useRef<(HTMLLIElement | null)[]>([]);
   const toggleRef = useRef<HTMLLIElement>(null);
-
-  const scrollWithOffset = useCallback((el: HTMLElement) => {
-    const yCoordinate = el.getBoundingClientRect().top + window.pageYOffset;
-    const yOffset = -100; // Adjusted offset for better alignment
-    const targetPosition = yCoordinate + yOffset;
-    const startPosition = window.pageYOffset;
-    const distance = targetPosition - startPosition;
-    const duration = 1500; // 1.5 seconds for slower scroll
-    let start: number | null = null;
-
-    const animateScroll = (currentTime: number) => {
-      if (start === null) start = currentTime;
-      const timeElapsed = currentTime - start;
-      const progress = Math.min(timeElapsed / duration, 1);
-      
-      // Easing function for  animation
-      const easeInOutCubic = (t: number) => {
-        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      };
-      
-      const easedProgress = easeInOutCubic(progress);
-      const currentPosition = startPosition + (distance * easedProgress);
-      
-      window.scrollTo(0, currentPosition);
-      
-      if (progress < 1) {
-        requestAnimationFrame(animateScroll);
-      }
-    };
-
-    requestAnimationFrame(animateScroll);
-  }, []);
 
   useEffect(() => {
     const ctx = gsap.context(() => {
