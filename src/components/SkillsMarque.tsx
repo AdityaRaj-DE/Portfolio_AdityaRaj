@@ -1,10 +1,21 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import ScrollVelocity from "./blocks/TextAnimations/ScrollVelocity/ScrollVelocity";
+import { getProvider } from "@/lib/content/provider";
 
 const SkillsMarque: React.FC = () => {
     const [isDarkMode, setIsDarkMode] = useState(true);
 
+    const [skillsString, setSkillsString] = useState<string>("Loading...");
+
+    useEffect(() => {
+        const fetchSkills = async () => {
+            const provider = getProvider();
+            const profile = await provider.getProfile();
+            setSkillsString(profile.skills.join(" ● ") + " ● ");
+        };
+        fetchSkills();
+    }, []);
     // Detect theme changes
     useEffect(() => {
         const checkTheme = () => {
@@ -34,7 +45,7 @@ const SkillsMarque: React.FC = () => {
                 </>
             )}
             <ScrollVelocity
-                texts={['React ● TypeScript ● JavaScript ● Tailwind CSS ● Vite ● GSAP ● Framer Motion ● Figma ●']}
+                texts={[skillsString]}
                 velocity={80}
                 className="custom-scroll-text py-4"
             />
