@@ -20,8 +20,8 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body className={`${inter.className} antialiased`}>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
-          <div id="smooth-wrapper" className="relative min-h-screen overflow-hidden flex flex-col">
-            <div id="smooth-content" className="relative flex-grow flex flex-col">
+          <div className="relative min-h-screen flex flex-col">
+            <div className="relative flex-grow flex flex-col">
               <NavBar />
               <main className="flex-grow pt-16">
                 {children}

@@ -1,15 +1,13 @@
 import ContactSection from "@/components/ContactSection";
-import { Metadata } from "next";
-
-export const metadata: Metadata = {
-  title: "Contact | Aditya Raj",
-  description: "Get in touch with me.",
-};
+import Footer from "@/components/Footer";
 
 export default function ContactPage() {
   return (
-    <div className="container mx-auto px-4 py-12 md:py-20 relative z-10 flex flex-col items-center min-h-[70vh]">
-      <ContactSection />
-    </div>
+    <>
+      <div className="pt-24 min-h-screen">
+        <ContactSection />
+      </div>
+      <Footer />
+    </>
   );
 }

@@ -148,18 +148,7 @@ body {
   border-color: #00bb77;
 }
 
-#smooth-wrapper {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  overflow: hidden;
-}
 
-#smooth-content {
-  min-height: 100vh;
-}
 
 @layer utilities {
   /* Hide scrollbar for Chrome, Safari and Opera */
@@ -222,3 +211,4 @@ body {
 .shiny-text.disabled {
   animation: none;
 }
+html { scroll-behavior: smooth; }
