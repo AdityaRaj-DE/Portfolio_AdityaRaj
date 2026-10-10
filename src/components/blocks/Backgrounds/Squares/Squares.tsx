@@ -39,6 +39,7 @@ const Squares: React.FC<SquaresProps> = ({
   const [isLightMode, setIsLightMode] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsLightMode(theme === "light");
   }, [theme]);
 

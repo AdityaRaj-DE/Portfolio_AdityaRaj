@@ -43,7 +43,7 @@ const HomeHero = () => {
       <div className="lg:w-80"></div>
       <div className='lg:m-10 m-5'>
         <h1 ref={helloRef} className="text-lg w-fit font-bold text-[#aaaaaa] rounded-full py-2 px-5 bg-[#222222] -z-0">
-          ● Hello I'm
+          ● Hello I&apos;m
         </h1>
         <div ref={textRef} className="mx-3 my-6 lg:w-[43rem] w-full">
           <div>

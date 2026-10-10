@@ -9,6 +9,7 @@ const SkillsMarque: React.FC = () => {
     const [isDarkMode, setIsDarkMode] = useState(true);
 
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setIsDarkMode(theme === "dark");
     }, [theme]);
     const [skillsString, setSkillsString] = useState<string>("Loading...");

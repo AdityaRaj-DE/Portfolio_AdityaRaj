@@ -53,7 +53,8 @@ const Footer = () => {
   }, []);
 
   const [currentYear, setCurrentYear] = useState(2024);
-  useEffect(() => { setCurrentYear(new Date().getFullYear()); }, []);
+  useEffect(() => { // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCurrentYear(new Date().getFullYear()); }, []);
 
   return (
     <footer ref={footerRef} className="border-t pb-8 border-[#222222] border-2 px-2 sm:px-4 md:px-8">

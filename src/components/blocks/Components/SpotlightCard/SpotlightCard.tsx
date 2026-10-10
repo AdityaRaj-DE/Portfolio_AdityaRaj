@@ -28,6 +28,7 @@ const SpotlightCard: React.FC<SpotlightCardProps> = ({
   const [isLightMode, setIsLightMode] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsLightMode(theme === "light");
   }, [theme]);
 

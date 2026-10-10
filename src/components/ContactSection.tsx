@@ -65,12 +65,12 @@ const ContactSection = () => {
       </div>
       <div className="flex w-full justify-center items-center py-10">
         <div ref={spotlightCardRef} className="w-full max-w-2xl">
-          <h1 ref={socialTitleRef} className="text-2xl md:text-3xl font-medium mb-5 text-center">Let's Connect</h1>
+          <h1 ref={socialTitleRef} className="text-2xl md:text-3xl font-medium mb-5 text-center">Let&apos;s Connect</h1>
           <SpotlightCard className="custom-spotlight-card p-6 md:p-10" spotlightColor="rgba(255, 255, 255, 0.2)">
             <h1 className="mb-4 text-[#aaaaaa] text-base md:text-lg text-center">
-              I'm open to internships and entry-level job opportunities in web development and software engineering.
+              I&apos;m open to internships and entry-level job opportunities in web development and software engineering.
             </h1>
-            <h1 className="mb-8 md:mb-12 text-[#aaaaaa] text-base md:text-lg text-center">Feel free to reach out — I'd be happy to connect!</h1>
+            <h1 className="mb-8 md:mb-12 text-[#aaaaaa] text-base md:text-lg text-center">Feel free to reach out — I&apos;d be happy to connect!</h1>
             
             <div className="flex flex-row justify-center gap-6">
               {profile.socials.map((social, idx) => (
