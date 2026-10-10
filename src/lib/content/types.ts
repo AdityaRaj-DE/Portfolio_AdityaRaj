@@ -8,6 +8,7 @@ export type Experience = z.infer<typeof ExperienceSchema>;
 export interface ContentProvider {
   getProfile(): Promise<Profile>;
   getProjects(): Promise<Project[]>;
+  getProjectBySlug(slug: string): Promise<Project | null>;
   getExperience(): Promise<Experience[]>;
 }
 

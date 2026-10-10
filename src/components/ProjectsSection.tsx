@@ -5,6 +5,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import ShinyText from './blocks/TextAnimations/ShinyText/ShinyText';
 import SpotlightCard from './blocks/Components/SpotlightCard/SpotlightCard';
 import { getProvider } from '@/lib/content/provider';
+import Link from 'next/link';
 import { Project } from '@/lib/content/types';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -73,7 +74,7 @@ const ProjectsSection = () => {
             {projects.map((project, idx) => (
               <div key={project.id} ref={(el) => { projectCardsRef.current[idx] = el; }} className='w-full md:w-5/12 flex flex-col'>
                 <div className="h-full relative flex flex-col">
-                  <a href={project.repositoryUrl || project.liveUrl || "#"} target="_blank" rel="noopener noreferrer">
+                  <Link href={`/projects/${project.slug}`}>
                     <SpotlightCard className="custom-spotlight-card p-6" spotlightColor="rgba(255, 255, 255, 0.2)">
                       <div className="h-56 rounded-2xl">
                         <img src={project.coverImage} alt={project.title} className="w-full rounded-2xl h-full object-cover bg-zinc-800" />
@@ -89,7 +90,7 @@ const ProjectsSection = () => {
                         </div>
                       </div>
                     </SpotlightCard>
-                  </a>
+                  </Link>
                 </div>
               </div>
             ))}
