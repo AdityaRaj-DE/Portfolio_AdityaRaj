@@ -1,34 +1,19 @@
-import HomeHero from "@/components/HomeHero";
-import ProjectsSection from "@/components/ProjectsSection";
-import SkillsMarque from "@/components/SkillsMarque";
-import ContactSection from "@/components/ContactSection";
-import Squares from "@/components/blocks/Backgrounds/Squares/Squares";
-import Footer from "@/components/Footer";
+import { SeamLine } from "@/components/ui/SeamLine";
+import { Intro } from "@/components/sections/Intro";
+import { WhatIWorkOn } from "@/components/sections/WhatIWorkOn";
+import { Projects } from "@/components/sections/Projects";
+import { Contact } from "@/components/sections/Contact";
 
-export default function Home() {
+export default function HomePage() {
   return (
-    <>
-      <Squares 
-        className="fixed inset-0 w-full h-full -z-10"
-        speed={0.1}
-        squareSize={40}
-        direction='diagonal'
-        borderColor='#1a1a1a'
-        hoverFillColor='#222'
-      />
-      <section id="home">
-        <HomeHero />
-      </section>
-      <section id="skills">
-        <SkillsMarque />
-      </section>
-      <section id="projects">
-        <ProjectsSection />
-      </section>
-      <section id="contact">
-        <ContactSection />
-      </section>
-      <Footer />
-    </>
+    <div className="relative">
+      <SeamLine />
+      <main>
+        <Intro />
+        <WhatIWorkOn />
+        <Projects />
+        <Contact />
+      </main>
+    </div>
   );
 }
