@@ -1,0 +1,129 @@
+import type {
+  PondMood,
+  PondStateSnapshot,
+  PondWaterTheme,
+} from "@/types/pond";
+import type { DomainId, SimulationId } from "@/types/portfolio";
+
+type Listener = () => void;
+
+type PondCommand =
+  | { type: "feed"; x: number; y: number }
+  | { type: "ripple"; x: number; y: number; strength: number; accent: "emerald" | "water" }
+  | { type: "attract"; x: number; y: number; projectId?: SimulationId }
+  | { type: "happy"; projectId: SimulationId };
+
+type CommandListener = (cmd: PondCommand) => void;
+
+let state: PondStateSnapshot = {
+  mood: "intro",
+  activeDomain: "backend",
+  activeProject: "dotup",
+  calmnessBoost: 0,
+  paused: false,
+  waterTheme: 1,
+  koiCount: 7,
+  hasFed: false,
+  exploredProjects: [],
+};
+
+const listeners = new Set<Listener>();
+const commandListeners = new Set<CommandListener>();
+
+function emitState() {
+  listeners.forEach((l) => l());
+}
+
+function emitCommand(cmd: PondCommand) {
+  commandListeners.forEach((l) => l(cmd));
+}
+
+export const pondStore = {
+  subscribe(listener: Listener): () => void {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  },
+
+  getSnapshot(): PondStateSnapshot {
+    return state;
+  },
+
+  subscribeCommands(listener: CommandListener): () => void {
+    commandListeners.add(listener);
+    return () => commandListeners.delete(listener);
+  },
+
+  setMood(mood: PondMood) {
+    if (state.mood === mood) return;
+    state = { ...state, mood };
+    emitState();
+  },
+
+  setActiveDomain(activeDomain: DomainId) {
+    if (state.activeDomain === activeDomain) return;
+    state = { ...state, activeDomain };
+    emitState();
+  },
+
+  setActiveProject(activeProject: SimulationId) {
+    if (state.activeProject === activeProject) return;
+    state = { ...state, activeProject };
+    emitState();
+  },
+
+  setCalmnessBoost(calmnessBoost: number) {
+    const clamped = Math.max(0, Math.min(1, calmnessBoost));
+    if (state.calmnessBoost === clamped) return;
+    state = { ...state, calmnessBoost: clamped };
+    emitState();
+  },
+
+  setKoiCount(koiCount: number) {
+    if (state.koiCount === koiCount) return;
+    state = { ...state, koiCount };
+    emitState();
+  },
+
+  togglePause() {
+    state = { ...state, paused: !state.paused };
+    emitState();
+  },
+
+  setWaterTheme(waterTheme: PondWaterTheme) {
+    if (state.waterTheme === waterTheme) return;
+    state = { ...state, waterTheme };
+    emitState();
+  },
+
+  feed(x: number, y: number) {
+    if (!state.hasFed) {
+      state = { ...state, hasFed: true };
+      emitState();
+    }
+    emitCommand({ type: "feed", x, y });
+  },
+
+  ripple(
+    x: number,
+    y: number,
+    strength = 0.7,
+    accent: "emerald" | "water" = "water"
+  ) {
+    emitCommand({ type: "ripple", x, y, strength, accent });
+  },
+
+  attractTo(x: number, y: number, projectId?: SimulationId) {
+    emitCommand({ type: "attract", x, y, projectId });
+  },
+
+  celebrateProject(projectId: SimulationId) {
+    if (!state.exploredProjects.includes(projectId)) {
+      state = {
+        ...state,
+        exploredProjects: [...state.exploredProjects, projectId],
+      };
+      emitState();
+    }
+    emitCommand({ type: "happy", projectId });
+  },
+};

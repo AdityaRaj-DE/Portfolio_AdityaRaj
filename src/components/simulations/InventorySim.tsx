@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { FileText, Plus, Shield } from "lucide-react";
+import { pondStore } from "@/components/pond/pondStore";
 import { cn } from "@/lib/cn";
 import type {
   InventoryRole,
@@ -25,8 +26,15 @@ export function InventorySim() {
   const [role, setRole] = useState<InventoryRole>("Admin");
   const [rows, setRows] = useState<InventoryStockRow[]>(INITIAL_STOCK);
   const [reportGenerated, setReportGenerated] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   const isAdmin = role === "Admin";
+
+  const emitEdgeRipple = (strength = 0.55) => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    pondStore.ripple(rect.right - 24, rect.top + rect.height * 0.5, strength, "emerald");
+  };
 
   const adjustQty = (sku: string, delta: number) => {
     if (!isAdmin) return;
@@ -36,6 +44,7 @@ export function InventorySim() {
       )
     );
     setReportGenerated(false);
+    emitEdgeRipple(0.45);
   };
 
   const totalUnits = rows.reduce((sum, r) => sum + r.qty, 0);
@@ -43,6 +52,7 @@ export function InventorySim() {
 
   return (
     <div
+      ref={containerRef}
       aria-label="Smart Inventory RBAC role toggle simulation"
       className="rounded border border-[var(--border)] bg-[var(--bg)] p-4 sm:p-5 space-y-4"
     >
@@ -65,7 +75,10 @@ export function InventorySim() {
                 key={r}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setRole(r)}
+                onClick={() => {
+                  setRole(r);
+                  emitEdgeRipple(0.55);
+                }}
                 className={cn(
                   "px-3 py-1 rounded-sm transition-colors",
                   active
@@ -144,7 +157,10 @@ export function InventorySim() {
         {isAdmin && (
           <button
             type="button"
-            onClick={() => setReportGenerated(true)}
+            onClick={() => {
+              setReportGenerated(true);
+              pondStore.celebrateProject("inventory");
+            }}
             className="inline-flex items-center gap-1.5 rounded border border-[var(--emerald-border)] bg-[var(--emerald-dim)] px-2.5 py-1 text-[var(--emerald)] hover:bg-[var(--emerald)]/20"
           >
             <FileText className="h-3 w-3" />

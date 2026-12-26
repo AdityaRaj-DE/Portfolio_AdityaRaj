@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Lock, Play, RotateCcw } from "lucide-react";
 import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
+import { pondStore } from "@/components/pond/pondStore";
 import type { BankingSimState, BankingTxStatus } from "@/types/portfolio";
 import { cn } from "@/lib/cn";
 
@@ -30,6 +31,8 @@ export function BankingSim() {
   const [running, setRunning] = useState(false);
   const timersRef = useRef<number[]>([]);
 
+  const containerRef = useRef<HTMLDivElement>(null);
+
   const clearTimers = () => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
     timersRef.current = [];
@@ -39,15 +42,23 @@ export function BankingSim() {
     return () => clearTimers();
   }, []);
 
+  const emitEdgeRipple = (strength = 0.6) => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    pondStore.ripple(rect.right - 24, rect.top + rect.height * 0.5, strength, "emerald");
+  };
+
   const fireTransfers = () => {
     clearTimers();
     if (reducedMotion) {
       setState(FINAL_STATE);
       setRunning(false);
+      pondStore.celebrateProject("banking");
       return;
     }
 
     setRunning(true);
+    emitEdgeRipple(0.55);
     setState({
       phase: 1,
       balance: 1000,
@@ -57,6 +68,7 @@ export function BankingSim() {
     });
 
     const t1 = window.setTimeout(() => {
+      emitEdgeRipple(0.65);
       setState({
         phase: 2,
         balance: 700,
@@ -69,6 +81,7 @@ export function BankingSim() {
     const t2 = window.setTimeout(() => {
       setState(FINAL_STATE);
       setRunning(false);
+      pondStore.celebrateProject("banking");
     }, 1700);
 
     timersRef.current.push(t1, t2);
@@ -91,6 +104,7 @@ export function BankingSim() {
 
   return (
     <div
+      ref={containerRef}
       aria-label="Banking-System concurrent ACID transfer simulation"
       className="rounded border border-[var(--border)] bg-[var(--bg)] p-4 sm:p-5 space-y-4"
     >

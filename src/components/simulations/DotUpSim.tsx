@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Play, RotateCcw, Terminal } from "lucide-react";
 import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
+import { pondStore } from "@/components/pond/pondStore";
 import type { DotUpSetupStep } from "@/types/portfolio";
 import { cn } from "@/lib/cn";
 
@@ -37,6 +38,8 @@ export function DotUpSim() {
   const [running, setRunning] = useState(false);
   const timersRef = useRef<number[]>([]);
 
+  const containerRef = useRef<HTMLDivElement>(null);
+
   const clearTimers = () => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
     timersRef.current = [];
@@ -46,22 +49,32 @@ export function DotUpSim() {
     return () => clearTimers();
   }, []);
 
+  const emitEdgeRipple = (strength = 0.55) => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    pondStore.ripple(rect.right - 24, rect.top + rect.height * 0.5, strength, "emerald");
+  };
+
   const runSimulation = () => {
     clearTimers();
     if (reducedMotion) {
       setCompletedCount(SETUP_STEPS.length);
       setRunning(false);
+      pondStore.celebrateProject("dotup");
       return;
     }
 
     setCompletedCount(0);
     setRunning(true);
+    emitEdgeRipple(0.5);
 
     SETUP_STEPS.forEach((_, idx) => {
       const id = window.setTimeout(() => {
         setCompletedCount(idx + 1);
+        emitEdgeRipple(0.5);
         if (idx === SETUP_STEPS.length - 1) {
           setRunning(false);
+          pondStore.celebrateProject("dotup");
         }
       }, (idx + 1) * 480);
       timersRef.current.push(id);
@@ -72,6 +85,7 @@ export function DotUpSim() {
 
   return (
     <div
+      ref={containerRef}
       aria-label="DotUp setup automation simulation"
       className="rounded border border-[var(--border)] bg-[var(--bg)] p-4 sm:p-5 space-y-4"
     >

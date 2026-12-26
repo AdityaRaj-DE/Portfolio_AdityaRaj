@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, ChevronDown, ChevronUp } from "lucide-react";
 import { PROJECTS } from "@/content/portfolio";
 import type { ProjectItem, SimulationId } from "@/types/portfolio";
@@ -11,10 +10,9 @@ import { DotUpSim } from "@/components/simulations/DotUpSim";
 import { BankingSim } from "@/components/simulations/BankingSim";
 import { RideHiveSim } from "@/components/simulations/RideHiveSim";
 import { InventorySim } from "@/components/simulations/InventorySim";
-import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
+import { pondStore } from "@/components/pond/pondStore";
+import { EASE_CALM } from "@/lib/motion";
 import { cn } from "@/lib/cn";
-
-gsap.registerPlugin(ScrollTrigger);
 
 function ProjectSimulation({ id }: { id: SimulationId }) {
   switch (id) {
@@ -54,34 +52,45 @@ function CaseStudyPanel({
         )}
       </button>
 
-      {expanded && (
-        <div className="mt-4 space-y-3 text-sm text-[var(--text-secondary)] leading-relaxed">
-          <div>
-            <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--emerald)] block mb-0.5">
-              Problem
-            </span>
-            <p>{project.caseStudy.problem}</p>
-          </div>
-          <div>
-            <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--emerald)] block mb-0.5">
-              Key decision
-            </span>
-            <p>{project.caseStudy.keyDecision}</p>
-          </div>
-          <div>
-            <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--emerald)] block mb-0.5">
-              How it works
-            </span>
-            <p>{project.caseStudy.howItWorks}</p>
-          </div>
-        </div>
-      )}
+      <AnimatePresence initial={false}>
+        {expanded && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.32, ease: EASE_CALM }}
+            className="overflow-hidden"
+          >
+            <div className="mt-4 space-y-3 text-sm text-[var(--text-secondary)] leading-relaxed">
+              <div>
+                <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--emerald)] block mb-0.5">
+                  Problem
+                </span>
+                <p>{project.caseStudy.problem}</p>
+              </div>
+              <div>
+                <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--emerald)] block mb-0.5">
+                  Key decision
+                </span>
+                <p>{project.caseStudy.keyDecision}</p>
+              </div>
+              <div>
+                <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--emerald)] block mb-0.5">
+                  How it works
+                </span>
+                <p>{project.caseStudy.howItWorks}</p>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
 export function Projects() {
   const [activeId, setActiveId] = useState<SimulationId>("dotup");
+  const [direction, setDirection] = useState<1 | -1>(1);
   const [expandedMap, setExpandedMap] = useState<Record<SimulationId, boolean>>({
     dotup: false,
     banking: false,
@@ -89,8 +98,7 @@ export function Projects() {
     inventory: false,
   });
 
-  const sectionRef = useRef<HTMLElement>(null);
-  const stageWrapperRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Record<SimulationId, HTMLElement | null>>({
     dotup: null,
     banking: null,
@@ -98,65 +106,80 @@ export function Projects() {
     inventory: null,
   });
 
-  const reducedMotion = usePrefersReducedMotion();
   const activeProject =
     PROJECTS.find((p) => p.id === activeId) ?? PROJECTS[0];
 
+  const selectProject = (nextId: SimulationId) => {
+    const prevIdx = PROJECTS.findIndex((p) => p.id === activeId);
+    const nextIdx = PROJECTS.findIndex((p) => p.id === nextId);
+    setDirection(nextIdx >= prevIdx ? 1 : -1);
+    setActiveId(nextId);
+    pondStore.setActiveProject(nextId);
+
+    if (stageRef.current) {
+      const rect = stageRef.current.getBoundingClientRect();
+      pondStore.attractTo(
+        rect.left + rect.width * 0.5,
+        rect.top + rect.height * 0.4,
+        nextId
+      );
+    }
+  };
+
   const toggleCaseStudy = (id: SimulationId) => {
-    setExpandedMap((prev) => ({ ...prev, [id]: !prev[id] }));
-    window.setTimeout(() => ScrollTrigger.refresh(), 60);
+    setExpandedMap((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      const anyOpen = Object.values(next).some(Boolean);
+      pondStore.setCalmnessBoost(anyOpen ? 0.6 : 0);
+      return next;
+    });
   };
 
   useEffect(() => {
     const onSelectEvent = (e: Event) => {
       const detail = (e as CustomEvent<SimulationId>).detail;
       if (detail) {
-        setActiveId(detail);
+        selectProject(detail);
       }
     };
     window.addEventListener("portfolio:select-project", onSelectEvent);
     return () =>
       window.removeEventListener("portfolio:select-project", onSelectEvent);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeId]);
 
+  // Passive scroll sync on desktop without trapping scroll
   useEffect(() => {
-    if (reducedMotion || !sectionRef.current || !stageWrapperRef.current) return;
+    if (typeof window === "undefined" || window.innerWidth < 1024) return;
 
-    const mm = gsap.matchMedia();
-    const ctx = gsap.context(() => {
-      mm.add("(min-width: 1024px)", () => {
-        ScrollTrigger.create({
-          trigger: sectionRef.current,
-          start: "top top+=84",
-          end: "bottom bottom-=80",
-          pin: stageWrapperRef.current,
-          pinSpacing: false,
-        });
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const id = entry.target.getAttribute(
+              "data-project"
+            ) as SimulationId | null;
+            if (id && id !== activeId) {
+              selectProject(id);
+            }
+          }
+        }
+      },
+      { rootMargin: "-38% 0px -42% 0px", threshold: 0.1 }
+    );
 
-        PROJECTS.forEach((project) => {
-          const card = cardRefs.current[project.id];
-          if (!card) return;
-          ScrollTrigger.create({
-            trigger: card,
-            start: "top center",
-            end: "bottom center",
-            onEnter: () => setActiveId(project.id),
-            onEnterBack: () => setActiveId(project.id),
-          });
-        });
-      });
-    }, sectionRef);
+    for (const p of PROJECTS) {
+      const el = cardRefs.current[p.id];
+      if (el) observer.observe(el);
+    }
 
-    return () => {
-      ctx.revert();
-      mm.revert();
-    };
-  }, [reducedMotion]);
+    return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeId]);
 
   return (
     <section
       id="projects"
-      ref={sectionRef}
       className="relative py-24 sm:py-32 pl-10 pr-6 sm:pl-16 sm:pr-10 lg:px-10 mx-auto max-w-6xl"
     >
       <div className="space-y-4 mb-14">
@@ -176,24 +199,26 @@ export function Projects() {
             return (
               <article
                 key={project.id}
+                data-pond-panel
+                data-project={project.id}
                 ref={(el) => {
                   cardRefs.current[project.id] = el;
                 }}
                 className={cn(
-                  "rounded border p-6 space-y-4 transition-colors",
+                  "pond-panel p-6 space-y-4 transition-colors",
                   isActive
-                    ? "border-[var(--emerald-border)] bg-[var(--bg-surface)]"
-                    : "border-[var(--border)] bg-[var(--bg-surface)]/55 hover:border-[var(--border-strong)]"
+                    ? "border-[var(--emerald-border)]"
+                    : "opacity-85 hover:opacity-100"
                 )}
               >
                 <div className="flex items-start justify-between gap-4">
                   <button
                     type="button"
-                    onClick={() => setActiveId(project.id)}
+                    onClick={() => selectProject(project.id)}
                     className="text-left group"
                   >
-                    <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--emerald)] block mb-1">
-                      {project.index} / {project.tagline}
+                    <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--koi-orange)] block mb-1">
+                      KOI-{project.index} / {project.tagline}
                     </span>
                     <h3 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)] group-hover:text-[var(--emerald)] transition-colors">
                       {project.name}
@@ -230,12 +255,11 @@ export function Projects() {
                   {project.summary}
                 </p>
 
-                {/* Stack pills */}
                 <div className="flex flex-wrap gap-1.5">
                   {project.stack.map((tech) => (
                     <span
                       key={tech}
-                      className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)]"
+                      className="rounded border border-[var(--border)] bg-[var(--bg)]/60 px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)]"
                     >
                       {tech}
                     </span>
@@ -257,50 +281,62 @@ export function Projects() {
           })}
         </div>
 
-        {/* Right: Desktop pinned live simulation stage */}
-        <div className="hidden lg:block lg:col-span-7">
-          <div ref={stageWrapperRef}>
-            <div className="rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] p-6 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
-                <div>
-                  <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--emerald)]">
-                    Live Stage · {activeProject.index}
-                  </div>
-                  <div className="text-xl font-semibold text-[var(--text-primary)]">
-                    {activeProject.name}
-                  </div>
+        {/* Right: Desktop sticky live simulation stage */}
+        <div className="hidden lg:block lg:col-span-7 lg:sticky lg:top-24">
+          <div
+            ref={stageRef}
+            data-pond-panel
+            className="pond-panel border-[var(--border-strong)] p-6 space-y-5 overflow-hidden"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
+              <div>
+                <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--koi-orange)]">
+                  KOI-{activeProject.index} · {activeProject.name}
                 </div>
-
-                <div
-                  role="tablist"
-                  aria-label="Select project simulation"
-                  className="inline-flex gap-1.5"
-                >
-                  {PROJECTS.map((p) => {
-                    const selected = p.id === activeProject.id;
-                    return (
-                      <button
-                        key={p.id}
-                        role="tab"
-                        type="button"
-                        aria-selected={selected}
-                        onClick={() => setActiveId(p.id)}
-                        className={cn(
-                          "px-2.5 py-1 rounded border font-mono text-[11px] transition-colors",
-                          selected
-                            ? "border-[var(--emerald-border)] bg-[var(--emerald-dim)] text-[var(--emerald)]"
-                            : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                        )}
-                      >
-                        {p.index}
-                      </button>
-                    );
-                  })}
+                <div className="text-xl font-semibold text-[var(--text-primary)]">
+                  Live Stage
                 </div>
               </div>
 
-              <ProjectSimulation id={activeProject.id} />
+              <div
+                role="tablist"
+                aria-label="Select project simulation"
+                className="inline-flex gap-1.5"
+              >
+                {PROJECTS.map((p) => {
+                  const selected = p.id === activeProject.id;
+                  return (
+                    <button
+                      key={p.id}
+                      role="tab"
+                      type="button"
+                      aria-selected={selected}
+                      onClick={() => selectProject(p.id)}
+                      className={cn(
+                        "px-2.5 py-1 rounded border font-mono text-[11px] transition-colors",
+                        selected
+                          ? "border-[var(--emerald-border)] bg-[var(--emerald-dim)] text-[var(--emerald)]"
+                          : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      )}
+                    >
+                      {p.index}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
+
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeProject.id}
+                initial={{ opacity: 0, x: direction * 18 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: direction * -18 }}
+                transition={{ duration: 0.36, ease: EASE_CALM }}
+              >
+                <ProjectSimulation id={activeProject.id} />
+              </motion.div>
+            </AnimatePresence>
           </div>
         </div>
       </div>

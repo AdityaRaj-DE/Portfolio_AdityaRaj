@@ -3,6 +3,8 @@ import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import { Navbar } from "@/components/ui/Navbar";
 import { CommandPalette } from "@/components/ui/CommandPalette";
 import { MotionProvider } from "@/components/ui/MotionProvider";
+import { PondCanvas } from "@/components/pond/PondCanvas";
+import { PondHUD } from "@/components/pond/PondHUD";
 import { PORTFOLIO_PROFILE } from "@/content/portfolio";
 import "./globals.css";
 
@@ -55,11 +57,13 @@ export default function RootLayout({
       lang="en"
       className={`${spaceGrotesk.variable} ${jetbrainsMono.variable} dark`}
     >
-      <body className="font-sans antialiased min-h-screen blueprint-grid flex flex-col">
+      <body className="font-sans antialiased min-h-screen flex flex-col">
         <MotionProvider>
+          <PondCanvas />
           <Navbar />
           <CommandPalette />
-          <div className="flex-1 pt-14">{children}</div>
+          <div className="relative z-10 flex-1 pt-14">{children}</div>
+          <PondHUD />
         </MotionProvider>
       </body>
     </html>

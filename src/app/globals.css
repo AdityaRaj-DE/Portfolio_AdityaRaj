@@ -6,26 +6,29 @@
 }
 
 :root {
-  --bg: #080a09;
-  --bg-surface: #0d110f;
-  --bg-elevated: #121815;
-  --border: #1d2521;
-  --border-strong: #2a3630;
-  --text-primary: #edf2ef;
-  --text-secondary: #98a49e;
-  --text-muted: #5d6963;
+  --bg: #041214;
+  --bg-surface: rgba(7, 24, 27, 0.78);
+  --bg-elevated: rgba(11, 34, 38, 0.84);
+  --panel-bg: rgba(5, 20, 22, 0.76);
+  --border: rgba(16, 185, 129, 0.16);
+  --border-strong: rgba(16, 185, 129, 0.34);
+  --text-primary: #edf5f3;
+  --text-secondary: #b2c5c0;
+  --text-muted: #76908a;
 
-  /* Single accent: Emerald */
+  /* System / UI accent: Emerald */
   --emerald: #10b981;
-  --emerald-dim: rgba(16, 185, 129, 0.12);
-  --emerald-border: rgba(16, 185, 129, 0.38);
-  --emerald-glow: rgba(16, 185, 129, 0.22);
+  --emerald-dim: rgba(16, 185, 129, 0.14);
+  --emerald-border: rgba(16, 185, 129, 0.42);
+  --emerald-glow: rgba(16, 185, 129, 0.25);
+
+  /* Living / Koi accent: Orange */
+  --koi-orange: #f26b2e;
+  --koi-orange-dim: rgba(242, 107, 46, 0.16);
+  --koi-orange-border: rgba(242, 107, 46, 0.45);
 
   /* Motion */
   --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
-  --duration-fast: 180ms;
-  --duration-base: 320ms;
-  --duration-slow: 520ms;
 }
 
 html {
@@ -42,20 +45,19 @@ html {
 }
 
 body {
-  background-color: var(--bg);
+  background-color: transparent;
   color: var(--text-primary);
   overflow-x: hidden;
 }
 
-/* Subtle blueprint grid canvas */
-.blueprint-grid {
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-  background-size: 48px 48px;
+.pond-panel {
+  background-color: var(--panel-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
 }
 
-/* Accessible focus ring in emerald */
 :focus-visible {
   outline: 2px solid var(--emerald);
   outline-offset: 2px;
@@ -66,7 +68,6 @@ body {
   color: var(--text-primary);
 }
 
-/* Native scroll-progress bar without inline styles */
 .scroll-progress {
   appearance: none;
   background: transparent;

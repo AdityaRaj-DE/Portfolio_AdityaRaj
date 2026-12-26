@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Network, Play, RotateCcw } from "lucide-react";
 import { RIDE_HIVE_SERVICES } from "@/content/portfolio";
 import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
+import { pondStore } from "@/components/pond/pondStore";
 import { cn } from "@/lib/cn";
 
 const HOP_PATH = ["API Gateway", "Ride", "Driver", "Payment"] as const;
@@ -22,6 +23,8 @@ export function RideHiveSim() {
   const [running, setRunning] = useState(false);
   const timersRef = useRef<number[]>([]);
 
+  const containerRef = useRef<HTMLDivElement>(null);
+
   const clearTimers = () => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
     timersRef.current = [];
@@ -31,22 +34,32 @@ export function RideHiveSim() {
     return () => clearTimers();
   }, []);
 
+  const emitEdgeRipple = (strength = 0.55) => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    pondStore.ripple(rect.right - 24, rect.top + rect.height * 0.5, strength, "emerald");
+  };
+
   const requestRide = () => {
     clearTimers();
     if (reducedMotion) {
       setStep(4);
       setRunning(false);
+      pondStore.celebrateProject("ridehive");
       return;
     }
 
     setStep(0);
     setRunning(true);
+    emitEdgeRipple(0.5);
 
     HOP_PATH.forEach((_, idx) => {
       const id = window.setTimeout(() => {
         setStep(idx + 1);
+        emitEdgeRipple(0.55);
         if (idx === HOP_PATH.length - 1) {
           setRunning(false);
+          pondStore.celebrateProject("ridehive");
         }
       }, (idx + 1) * 500);
       timersRef.current.push(id);
@@ -57,6 +70,7 @@ export function RideHiveSim() {
 
   return (
     <div
+      ref={containerRef}
       aria-label="Ride-Hive 10-service request flow simulation"
       className="rounded border border-[var(--border)] bg-[var(--bg)] p-4 sm:p-5 space-y-4"
     >
