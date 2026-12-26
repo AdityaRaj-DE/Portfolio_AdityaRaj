@@ -15,7 +15,7 @@ export function Navbar() {
   };
 
   return (
-    <header className="fixed top-0 inset-x-0 z-40 bg-[var(--bg)]/90 backdrop-blur-sm border-b border-[var(--border)]">
+    <header className="fixed top-0 inset-x-0 z-40 bg-[var(--bg)]/65 backdrop-blur-md border-b border-[var(--border)]">
       <div className="mx-auto max-w-6xl px-6 sm:px-10 h-14 flex items-center justify-between">
         <a
           href="#intro"

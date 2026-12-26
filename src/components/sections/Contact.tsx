@@ -91,6 +91,10 @@ export function Contact() {
             href={PORTFOLIO_PROFILE.github}
             target="_blank"
             rel="noopener noreferrer"
+            onMouseEnter={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              pondStore.attractTo(r.left + r.width * 0.5, r.top - 40);
+            }}
             className="inline-flex items-center gap-1.5 rounded border border-[var(--border)] bg-[var(--bg)]/60 px-3.5 py-2.5 font-mono text-xs sm:text-sm text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition-colors"
           >
             <span>GitHub</span>
@@ -101,6 +105,10 @@ export function Contact() {
             href={PORTFOLIO_PROFILE.linkedin}
             target="_blank"
             rel="noopener noreferrer"
+            onMouseEnter={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              pondStore.attractTo(r.left + r.width * 0.5, r.top - 40);
+            }}
             className="inline-flex items-center gap-1.5 rounded border border-[var(--border)] bg-[var(--bg)]/60 px-3.5 py-2.5 font-mono text-xs sm:text-sm text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition-colors"
           >
             <span>LinkedIn</span>

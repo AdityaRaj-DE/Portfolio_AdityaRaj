@@ -11,6 +11,7 @@ type PondCommand =
   | { type: "feed"; x: number; y: number }
   | { type: "ripple"; x: number; y: number; strength: number; accent: "emerald" | "water" }
   | { type: "attract"; x: number; y: number; projectId?: SimulationId }
+  | { type: "current"; vx: number; vy: number }
   | { type: "happy"; projectId: SimulationId };
 
 type CommandListener = (cmd: PondCommand) => void;
@@ -22,7 +23,7 @@ let state: PondStateSnapshot = {
   calmnessBoost: 0,
   paused: false,
   waterTheme: 1,
-  koiCount: 7,
+  koiCount: 5,
   hasFed: false,
   exploredProjects: [],
 };
@@ -114,6 +115,10 @@ export const pondStore = {
 
   attractTo(x: number, y: number, projectId?: SimulationId) {
     emitCommand({ type: "attract", x, y, projectId });
+  },
+
+  applyCurrent(vx: number, vy: number) {
+    emitCommand({ type: "current", vx, vy });
   },
 
   celebrateProject(projectId: SimulationId) {

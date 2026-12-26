@@ -8,6 +8,7 @@ import { usePondSection } from "./usePondSection";
 import {
   createPondWorld,
   dropFood,
+  handleWaterClick,
   resizePondWorld,
   spawnRipple,
   stepPondWorld,
@@ -15,6 +16,7 @@ import {
   type PondWorld,
 } from "./engine/pond";
 import { renderPond } from "./engine/render";
+import type { RectBox } from "@/types/pond";
 
 function isInteractiveTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
@@ -23,6 +25,20 @@ function isInteractiveTarget(target: EventTarget | null): boolean {
       'a, button, input, textarea, select, [role="button"], [role="tab"], [role="dialog"], [data-pond-panel]'
     )
   );
+}
+
+function collectAvoidRects(): RectBox[] {
+  const nodes = document.querySelectorAll(
+    "[data-pond-panel], header, footer a, #intro a"
+  );
+  const rects: RectBox[] = [];
+  const vh = window.innerHeight;
+  nodes.forEach((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > vh || r.width === 0 || r.height === 0) return;
+    rects.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+  });
+  return rects;
 }
 
 export function PondCanvas() {
@@ -54,6 +70,9 @@ export function PondCanvas() {
       } else {
         resizePondWorld(worldRef.current, w, h);
       }
+      if (worldRef.current) {
+        worldRef.current.avoidRects = collectAvoidRects();
+      }
     };
 
     configureSize();
@@ -77,30 +96,98 @@ export function PondCanvas() {
           koiId: koi?.id,
           expiresAt: nowSec + 2.0,
         };
+      } else if (cmd.type === "current") {
+        world.current = {
+          vx: cmd.vx,
+          vy: cmd.vy,
+          expiresAt: nowSec + 1.4,
+        };
       } else if (cmd.type === "happy") {
         triggerHappyProjectKoi(world, cmd.projectId, nowSec);
       }
     });
 
-    const onClick = (e: MouseEvent) => {
+    // Mouse drag state for water current (never blocks touch scroll)
+    let dragging = false;
+    let dragMoved = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let lastDragX = 0;
+    let lastDragY = 0;
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" || e.button !== 0) return;
       if (isInteractiveTarget(e.target)) return;
-      pondStore.feed(e.clientX, e.clientY);
+      dragging = true;
+      dragMoved = false;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      lastDragX = e.clientX;
+      lastDragY = e.clientY;
+    };
+
+    let lastPointerRipple = 0;
+    const onPointerMove = (e: PointerEvent) => {
+      if (reducedMotion || e.pointerType === "touch") return;
+
+      if (dragging) {
+        const dist = Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY);
+        if (dist > 8) dragMoved = true;
+        if (dragMoved) {
+          const dx = e.clientX - lastDragX;
+          const dy = e.clientY - lastDragY;
+          lastDragX = e.clientX;
+          lastDragY = e.clientY;
+          pondStore.applyCurrent(
+            Math.max(-90, Math.min(90, dx * 4)),
+            Math.max(-90, Math.min(90, dy * 4))
+          );
+          const now = performance.now();
+          if (now - lastPointerRipple > 90) {
+            lastPointerRipple = now;
+            pondStore.ripple(e.clientX, e.clientY, 0.55, "water");
+          }
+          return;
+        }
+      }
+
+      if (isInteractiveTarget(e.target)) return;
+      const now = performance.now();
+      if (now - lastPointerRipple < 240) return;
+      lastPointerRipple = now;
+      pondStore.ripple(e.clientX, e.clientY, 0.32, "water");
+      if (worldRef.current && (!worldRef.current.target || worldRef.current.target.expiresAt < now / 1000)) {
+        pondStore.attractTo(e.clientX, e.clientY);
+      }
+    };
+
+    const onPointerUp = () => {
+      dragging = false;
+    };
+
+    const onClick = (e: MouseEvent) => {
+      if (dragMoved) {
+        dragMoved = false;
+        return;
+      }
+      if (isInteractiveTarget(e.target)) return;
+      const world = worldRef.current;
+      if (!world) return;
+      const fed = handleWaterClick(
+        world,
+        e.clientX,
+        e.clientY,
+        performance.now() / 1000
+      );
+      if (fed && !pondStore.getSnapshot().hasFed) {
+        pondStore.feed(e.clientX, e.clientY);
+      }
     };
 
     const onContextMenu = (e: MouseEvent) => {
       if (isInteractiveTarget(e.target)) return;
       e.preventDefault();
       pondStore.feed(e.clientX, e.clientY);
-    };
-
-    let lastPointerRipple = 0;
-    const onPointerMove = (e: PointerEvent) => {
-      if (reducedMotion || e.pointerType === "touch") return;
-      if (isInteractiveTarget(e.target)) return;
-      const now = performance.now();
-      if (now - lastPointerRipple < 240) return;
-      lastPointerRipple = now;
-      pondStore.ripple(e.clientX, e.clientY, 0.28, "water");
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -121,18 +208,33 @@ export function PondCanvas() {
       }
     };
 
+    const refreshAvoidRects = () => {
+      if (worldRef.current) {
+        worldRef.current.avoidRects = collectAvoidRects();
+      }
+    };
+
     window.addEventListener("resize", configureSize);
+    window.addEventListener("scroll", refreshAvoidRects, { passive: true });
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("click", onClick);
     window.addEventListener("contextmenu", onContextMenu);
-    window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("keydown", onKeyDown);
 
     let rafId = 0;
     let lastTime = performance.now();
+    let lastAvoidCheck = 0;
 
     const frame = (now: number) => {
       const world = worldRef.current;
       if (!world) return;
+
+      if (now - lastAvoidCheck > 300) {
+        lastAvoidCheck = now;
+        world.avoidRects = collectAvoidRects();
+      }
 
       const snapshot = pondStore.getSnapshot();
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
@@ -140,7 +242,6 @@ export function PondCanvas() {
 
       if (!document.hidden && !snapshot.paused) {
         if (reducedMotion) {
-          // Render static calm state once or on state changes
           renderPond(ctx, world, snapshot, now / 1000);
           return;
         }
@@ -172,9 +273,12 @@ export function PondCanvas() {
         unsubStatic();
         unsubCmd();
         window.removeEventListener("resize", configureSize);
+        window.removeEventListener("scroll", refreshAvoidRects);
+        window.removeEventListener("pointerdown", onPointerDown);
+        window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("pointerup", onPointerUp);
         window.removeEventListener("click", onClick);
         window.removeEventListener("contextmenu", onContextMenu);
-        window.removeEventListener("pointermove", onPointerMove);
         window.removeEventListener("keydown", onKeyDown);
       };
     }
@@ -185,9 +289,12 @@ export function PondCanvas() {
       if (rafId) window.cancelAnimationFrame(rafId);
       unsubCmd();
       window.removeEventListener("resize", configureSize);
+      window.removeEventListener("scroll", refreshAvoidRects);
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("click", onClick);
       window.removeEventListener("contextmenu", onContextMenu);
-      window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [reducedMotion]);

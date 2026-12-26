@@ -11,6 +11,13 @@ export interface Vec2 {
   y: number;
 }
 
+export interface RectBox {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 export interface KoiSegment {
   x: number;
   y: number;
@@ -30,10 +37,11 @@ export interface KoiEntity {
   targetSpeed: number;
   depth: number; // 0 = shallow (bright), 1 = deep (dim/teal)
   targetDepth: number;
-  size: number;
+  length: number;
   phase: number;
   wanderAngle: number;
   happyUntil: number;
+  startleUntil: number;
 }
 
 export interface FoodPellet {
@@ -82,6 +90,15 @@ export interface LightPatch {
   alpha: number;
 }
 
+export interface WaterBubble {
+  x: number;
+  y: number;
+  radius: number;
+  vy: number;
+  alpha: number;
+  phase: number;
+}
+
 export interface WaterSpeck {
   x: number;
   y: number;
@@ -92,6 +109,12 @@ export interface PondTarget {
   x: number;
   y: number;
   koiId?: number;
+  expiresAt: number;
+}
+
+export interface PondCurrent {
+  vx: number;
+  vy: number;
   expiresAt: number;
 }
 
@@ -119,12 +142,14 @@ export interface PondConfig {
   desktopKoiCount: number;
   mobileKoiCount: number;
   mobileBreakpoint: number;
+  koiLengthMin: number;
+  koiLengthMax: number;
   maxRipples: number;
   maxPellets: number;
   pelletLifetimeSec: number;
+  startleDistancePx: number;
   baseSpeed: number;
   seekSpeedMultiplier: number;
   contactSpeedMultiplier: number;
-  cellSize: number;
   waterThemes: Record<PondWaterTheme, PondWaterPalette>;
 }

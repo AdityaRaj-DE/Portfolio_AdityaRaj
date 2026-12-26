@@ -3,16 +3,19 @@ import type {
   KoiEntity,
   LightPatch,
   LilyPad,
+  PondCurrent,
   PondMood,
   PondStateSnapshot,
   PondTarget,
+  RectBox,
   Ripple,
+  WaterBubble,
   WaterSpeck,
 } from "@/types/pond";
 import type { DomainId, SimulationId } from "@/types/portfolio";
 import { DOMAINS } from "@/content/portfolio";
 import { POND_CONFIG } from "../pondConfig";
-import { createKoiList, stepKoi } from "./koi";
+import { computeKoiLength, createKoiList, stepKoi } from "./koi";
 
 export interface PondWorld {
   width: number;
@@ -23,9 +26,13 @@ export interface PondWorld {
   ripples: Ripple[];
   pads: LilyPad[];
   patches: LightPatch[];
+  bubbles: WaterBubble[];
   specks: WaterSpeck[];
   target: PondTarget | null;
+  current: PondCurrent | null;
+  avoidRects: RectBox[];
   calmness: number;
+  moodBrightness: number;
   lowDetailMode: boolean;
   slowFrameStreak: number;
 }
@@ -39,27 +46,28 @@ function lerp(a: number, b: number, t: number): number {
 }
 
 function createPadPool(width: number, height: number): LilyPad[] {
+  // Varied sizes: 90-260px diameter (45-130px radius on desktop)
   const specs = [
-    { id: "domain-backend", domainId: "backend" as DomainId, r: 58 },
-    { id: "domain-distributed", domainId: "distributed" as DomainId, r: 54 },
-    { id: "domain-tooling", domainId: "tooling" as DomainId, r: 56 },
-    { id: "domain-fullstack", domainId: "fullstack" as DomainId, r: 60 },
-    { id: "ambient-1", r: 44 },
-    { id: "ambient-2", r: 38 },
-    { id: "ambient-3", r: 48 },
+    { id: "domain-backend", domainId: "backend" as DomainId, r: 96 },
+    { id: "domain-distributed", domainId: "distributed" as DomainId, r: 84 },
+    { id: "domain-tooling", domainId: "tooling" as DomainId, r: 90 },
+    { id: "domain-fullstack", domainId: "fullstack" as DomainId, r: 102 },
+    { id: "ambient-1", r: 122 },
+    { id: "ambient-2", r: 58 },
+    { id: "ambient-3", r: 74 },
   ];
 
   return specs.map((spec, idx) => ({
     id: spec.id,
     domainId: spec.domainId,
-    x: width * (0.14 + ((idx * 0.13) % 0.72)),
-    y: height * (0.16 + ((idx * 0.17) % 0.68)),
+    x: width * (0.14 + ((idx * 0.14) % 0.74)),
+    y: height * (0.15 + ((idx * 0.17) % 0.7)),
     targetX: width * 0.5,
     targetY: height * 0.5,
     radius: spec.r,
     targetRadius: spec.r,
     rotation: idx * 0.9,
-    notchAngle: (idx * 1.1) % (Math.PI * 2),
+    notchAngle: (idx * 1.15) % (Math.PI * 2),
     driftPhase: idx * 1.4,
     highlighted: false,
   }));
@@ -79,7 +87,7 @@ export function createPondWorld(width: number, height: number): PondWorld {
       y: 0,
       vx: 0,
       vy: 0,
-      radius: 2.5,
+      radius: 3.2,
       age: 0,
       maxAge: POND_CONFIG.pelletLifetimeSec,
     })
@@ -92,23 +100,32 @@ export function createPondWorld(width: number, height: number): PondWorld {
       x: 0,
       y: 0,
       radius: 4,
-      maxRadius: 90,
+      maxRadius: 96,
       opacity: 0,
       strength: 1,
       accent: "water",
     })
   );
 
-  const patches: LightPatch[] = Array.from({ length: 6 }, (_, i) => ({
-    x: width * ((i * 0.21 + 0.1) % 1),
-    y: height * ((i * 0.29 + 0.15) % 1),
-    radius: Math.min(width, height) * (0.18 + (i % 3) * 0.06),
-    vx: (i % 2 === 0 ? 1 : -1) * (4 + i * 0.7),
-    vy: (i % 3 === 0 ? 1 : -1) * (3 + i * 0.5),
+  const patches: LightPatch[] = Array.from({ length: 7 }, (_, i) => ({
+    x: width * ((i * 0.19 + 0.12) % 1),
+    y: height * ((i * 0.27 + 0.14) % 1),
+    radius: Math.min(width, height) * (0.2 + (i % 3) * 0.08),
+    vx: (i % 2 === 0 ? 1 : -1) * (4 + i * 0.6),
+    vy: (i % 3 === 0 ? 1 : -1) * (3 + i * 0.4),
     alpha: 0.55 + (i % 3) * 0.15,
   }));
 
-  const specks: WaterSpeck[] = Array.from({ length: 28 }, (_, i) => ({
+  const bubbles: WaterBubble[] = Array.from({ length: 14 }, (_, i) => ({
+    x: ((i * 0.37 + 0.11) % 1) * width,
+    y: ((i * 0.53 + 0.07) % 1) * height,
+    radius: 1.2 + (i % 3) * 0.7,
+    vy: 8 + (i % 4) * 3.5,
+    alpha: 0.18 + (i % 3) * 0.07,
+    phase: i * 1.1,
+  }));
+
+  const specks: WaterSpeck[] = Array.from({ length: 26 }, (_, i) => ({
     x: ((i * 0.6180339) % 1) * width,
     y: ((i * 0.381966) % 1) * height,
     phase: i * 0.8,
@@ -123,9 +140,13 @@ export function createPondWorld(width: number, height: number): PondWorld {
     ripples,
     pads: createPadPool(width, height),
     patches,
+    bubbles,
     specks,
     target: null,
-    calmness: 0.15,
+    current: null,
+    avoidRects: [],
+    calmness: 0.12,
+    moodBrightness: 1,
     lowDetailMode: false,
     slowFrameStreak: 0,
   };
@@ -145,7 +166,10 @@ export function resizePondWorld(
   world.height = height;
   world.isMobile = width < POND_CONFIG.mobileBreakpoint;
 
-  for (const koi of world.kois) {
+  const newLength = computeKoiLength(width, height);
+  for (let i = 0; i < world.kois.length; i++) {
+    const koi = world.kois[i];
+    koi.length = newLength * (0.9 + (i % 3) * 0.08);
     for (const seg of koi.segments) {
       seg.x = Math.max(20, Math.min(width - 20, seg.x * sx));
       seg.y = Math.max(20, Math.min(height - 20, seg.y * sy));
@@ -163,6 +187,11 @@ export function resizePondWorld(
     speck.x *= sx;
     speck.y *= sy;
   }
+
+  for (const bubble of world.bubbles) {
+    bubble.x *= sx;
+    bubble.y *= sy;
+  }
 }
 
 export function spawnRipple(
@@ -177,8 +206,8 @@ export function spawnRipple(
   slot.x = x;
   slot.y = y;
   slot.radius = 4;
-  slot.maxRadius = 56 + strength * 68;
-  slot.opacity = 0.48 * Math.min(1.2, strength);
+  slot.maxRadius = 60 + strength * 72;
+  slot.opacity = 0.56 * Math.min(1.2, strength);
   slot.strength = strength;
   slot.accent = accent;
 }
@@ -189,18 +218,40 @@ export function dropFood(world: PondWorld, x: number, y: number) {
     const p = world.pellets[i];
     if (p.active) continue;
     const angle = (dropped / 10) * Math.PI * 2 + (dropped % 3) * 0.25;
-    const dist = 6 + (dropped % 4) * 7;
+    const dist = 8 + (dropped % 4) * 8;
     p.active = true;
     p.x = x + Math.cos(angle) * dist;
     p.y = y + Math.sin(angle) * dist;
-    p.vx = Math.cos(angle) * 8;
-    p.vy = Math.sin(angle) * 8;
-    p.radius = 2.6;
+    p.vx = Math.cos(angle) * 10;
+    p.vy = Math.sin(angle) * 10;
+    p.radius = 3.2;
     p.age = 0;
     p.maxAge = POND_CONFIG.pelletLifetimeSec;
     dropped++;
   }
-  spawnRipple(world, x, y, 0.85, "water");
+  spawnRipple(world, x, y, 0.95, "water");
+}
+
+export function handleWaterClick(
+  world: PondWorld,
+  x: number,
+  y: number,
+  nowSec: number
+): boolean {
+  // Check if click is near any koi head -> startle!
+  for (const koi of world.kois) {
+    const head = koi.segments[0];
+    const dist = Math.hypot(head.x - x, head.y - y);
+    if (dist <= POND_CONFIG.startleDistancePx) {
+      koi.startleUntil = nowSec + 1.8;
+      koi.wanderAngle = Math.atan2(head.y - y, head.x - x);
+      spawnRipple(world, head.x, head.y, 1.1, "water");
+      return false; // startled, not a feed
+    }
+  }
+
+  dropFood(world, x, y);
+  return true;
 }
 
 function updateMoodTargets(
@@ -210,46 +261,54 @@ function updateMoodTargets(
 ) {
   const { width, height, isMobile } = world;
   const mood: PondMood = snapshot.mood;
-  const baseScale = isMobile ? 0.65 : 1;
+  const baseScale = isMobile ? 0.56 : 1;
 
-  // Target calmness per mood
+  const targetBright =
+    mood === "intro"
+      ? 1.0
+      : mood === "work"
+        ? 0.92
+        : mood === "projects"
+          ? 0.85
+          : 0.72;
+  world.moodBrightness = lerp(world.moodBrightness, targetBright, 0.035);
+
   const moodCalm =
     mood === "contact"
       ? 0.85
       : mood === "projects"
-        ? 0.35
+        ? 0.34
         : mood === "work"
           ? 0.28
           : 0.12;
   const targetCalm = Math.min(1, moodCalm + snapshot.calmnessBoost * 0.35);
   world.calmness = lerp(world.calmness, targetCalm, 0.04);
 
-  // Lily pad layouts per mood
   const edgeAnchors: Array<[number, number]> = [
-    [0.12, 0.16],
-    [0.88, 0.18],
-    [0.1, 0.82],
-    [0.9, 0.8],
-    [0.78, 0.45],
-    [0.2, 0.48],
-    [0.52, 0.11],
+    [0.12, 0.14],
+    [0.9, 0.16],
+    [0.09, 0.84],
+    [0.91, 0.84],
+    [0.86, 0.48],
+    [0.16, 0.48],
+    [0.58, 0.1],
   ];
 
   const workAnchorsDesktop: Array<[number, number]> = [
-    [0.58, 0.28],
-    [0.82, 0.3],
-    [0.58, 0.68],
-    [0.82, 0.68],
-    [0.14, 0.18],
-    [0.12, 0.84],
-    [0.92, 0.86],
+    [0.64, 0.24],
+    [0.88, 0.28],
+    [0.64, 0.72],
+    [0.88, 0.72],
+    [0.1, 0.15],
+    [0.1, 0.85],
+    [0.92, 0.9],
   ];
 
   const workAnchorsMobile: Array<[number, number]> = [
-    [0.25, 0.32],
-    [0.75, 0.32],
-    [0.25, 0.68],
-    [0.75, 0.68],
+    [0.24, 0.26],
+    [0.76, 0.26],
+    [0.24, 0.74],
+    [0.76, 0.74],
     [0.12, 0.12],
     [0.88, 0.14],
     [0.88, 0.88],
@@ -270,18 +329,17 @@ function updateMoodTargets(
     const isActiveDomain =
       mood === "work" && pad.domainId === snapshot.activeDomain;
     pad.highlighted = isActiveDomain;
-    const baseR = pad.domainId ? 54 : 40;
-    pad.targetRadius = baseR * baseScale * (isActiveDomain ? 1.16 : 1);
+    const baseR = pad.domainId ? 88 : 96 - (i % 3) * 16;
+    pad.targetRadius = baseR * baseScale * (isActiveDomain ? 1.15 : 1);
   }
 
-  // Koi depth & steering mood targets
   for (const koi of world.kois) {
     if (mood === "projects") {
       const isSelected = koi.projectId === snapshot.activeProject;
-      koi.targetDepth = isSelected ? 0.06 : 0.72;
+      koi.targetDepth = isSelected ? 0.04 : 0.74;
       if (isSelected && (!world.target || world.target.expiresAt <= nowSec)) {
         world.target = {
-          x: width * (isMobile ? 0.5 : 0.68),
+          x: width * (isMobile ? 0.5 : 0.72),
           y: height * 0.48,
           koiId: koi.id,
           expiresAt: nowSec + 1.4,
@@ -290,8 +348,12 @@ function updateMoodTargets(
     } else if (mood === "work") {
       const idx = DOMAINS.findIndex((d) => d.id === snapshot.activeDomain);
       const pad = world.pads[Math.max(0, idx)];
-      koi.targetDepth = koi.id < 3 ? 0.16 : 0.45;
-      if (pad && koi.id === 0 && (!world.target || world.target.expiresAt <= nowSec)) {
+      koi.targetDepth = koi.id < 3 ? 0.12 : 0.48;
+      if (
+        pad &&
+        koi.id === 0 &&
+        (!world.target || world.target.expiresAt <= nowSec)
+      ) {
         world.target = {
           x: pad.x,
           y: pad.y,
@@ -300,16 +362,16 @@ function updateMoodTargets(
         };
       }
     } else if (mood === "contact") {
-      koi.targetDepth = 0.25 + (koi.id % 3) * 0.14;
+      koi.targetDepth = 0.2 + (koi.id % 3) * 0.14;
       if (!world.target || world.target.expiresAt <= nowSec) {
         world.target = {
-          x: width * 0.65,
-          y: height * 0.45,
+          x: width * 0.72,
+          y: height * 0.46,
           expiresAt: nowSec + 1.6,
         };
       }
     } else {
-      koi.targetDepth = 0.12 + (koi.id % 3) * 0.26;
+      koi.targetDepth = 0.08 + (koi.id % 3) * 0.22;
     }
   }
 }
@@ -320,7 +382,6 @@ export function stepPondWorld(
   dt: number,
   nowSec: number
 ) {
-  // Adaptive performance check
   if (dt > 0.026) {
     world.slowFrameStreak++;
     if (world.slowFrameStreak > 12) world.lowDetailMode = true;
@@ -332,16 +393,14 @@ export function stepPondWorld(
 
   const easeFactor = easeInOutCubic(Math.min(1, dt * 1.4));
 
-  // Pads drift smoothly
   for (const pad of world.pads) {
     pad.x = lerp(pad.x, pad.targetX, easeFactor);
     pad.y = lerp(pad.y, pad.targetY, easeFactor);
     pad.radius = lerp(pad.radius, pad.targetRadius, easeFactor);
-    pad.rotation += dt * 0.035;
-    pad.driftPhase += dt * 0.45;
+    pad.rotation += dt * 0.03;
+    pad.driftPhase += dt * 0.42;
   }
 
-  // Light patches drift
   for (const patch of world.patches) {
     patch.x += patch.vx * dt;
     patch.y += patch.vy * dt;
@@ -351,7 +410,15 @@ export function stepPondWorld(
     if (patch.y > world.height + patch.radius) patch.y = -patch.radius;
   }
 
-  // Pellets
+  for (const b of world.bubbles) {
+    b.y -= b.vy * dt;
+    b.x += Math.sin(nowSec * 1.2 + b.phase) * 4 * dt;
+    if (b.y < -10) {
+      b.y = world.height + 10;
+      b.x = ((b.x + world.width * 0.37) % world.width);
+    }
+  }
+
   for (const p of world.pellets) {
     if (!p.active) continue;
     p.age += dt;
@@ -365,23 +432,23 @@ export function stepPondWorld(
     p.vy *= 0.92;
   }
 
-  // Ripples
   for (const r of world.ripples) {
     if (!r.active) continue;
-    r.radius += (54 + r.strength * 20) * dt;
-    r.opacity -= 0.32 * dt;
+    r.radius += (58 + r.strength * 24) * dt;
+    r.opacity -= 0.33 * dt;
     if (r.opacity <= 0.01 || r.radius >= r.maxRadius) {
       r.active = false;
     }
   }
 
-  // Koi
   for (const koi of world.kois) {
     stepKoi(
       koi,
       world.kois,
       world.pellets,
       world.target,
+      world.current,
+      world.avoidRects,
       world.width,
       world.height,
       dt,
@@ -389,7 +456,7 @@ export function stepPondWorld(
       world.calmness,
       (pellet) => {
         pellet.active = false;
-        spawnRipple(world, pellet.x, pellet.y, 0.45, "water");
+        spawnRipple(world, pellet.x, pellet.y, 0.55, "water");
       }
     );
   }
@@ -404,5 +471,5 @@ export function triggerHappyProjectKoi(
   if (!koi) return;
   koi.happyUntil = nowSec + 2.2;
   const head = koi.segments[0];
-  spawnRipple(world, head.x, head.y, 1.1, "emerald");
+  spawnRipple(world, head.x, head.y, 1.15, "emerald");
 }

@@ -63,7 +63,7 @@ export function Intro() {
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.55, ease: EASE_CALM }}
-        className="pond-panel relative z-10 max-w-2xl p-6 sm:p-9 space-y-6"
+        className="pond-panel relative z-10 max-w-xl p-6 sm:p-8 space-y-5"
       >
         <div className="flex flex-wrap items-center gap-4">
           <SectionLabel index="01" label="INTRO" />
