@@ -171,9 +171,9 @@ export function drawPondWater(
   }
   ctx.restore();
 
-  // 5. Fine, clustered ASCII interference caustic web + waving glints
+  // 5. Fine, clustered ASCII interference caustic web + waving glints (scaled 25% finer)
   const { a: fieldA, b: fieldB } = getFields();
-  const cell = world.lowDetailMode ? 13 : world.isMobile ? 10 : 8;
+  const cell = world.lowDetailMode ? 11 : world.isMobile ? 8 : 6;
   const cols = Math.ceil(width / cell);
   const rows = Math.ceil(height / cell);
 
@@ -212,14 +212,14 @@ export function drawPondWater(
           Math.cos(py * 0.0095 - nowSec * 0.12);
       if (clusterPocket < 0.28) continue;
 
-      // Sample Field A
-      const ax = (px + waveX) * 0.95 + driftA_x;
-      const ay = (py + waveY) * 0.95 + driftA_y;
+      // Sample Field A (scaled 1.3x finer with pond)
+      const ax = (px + waveX) * 1.25 + driftA_x;
+      const ay = (py + waveY) * 1.25 + driftA_y;
       const c1 = sampleField(fieldA, ax, ay);
 
       // Sample Field B (rotated & scaled differently, drifting opposite)
-      const rx = (px * cosR - py * sinR) * 1.12 + waveY + driftB_x;
-      const ry = (px * sinR + py * cosR) * 1.12 + waveX + driftB_y;
+      const rx = (px * cosR - py * sinR) * 1.45 + waveY + driftB_x;
+      const ry = (px * sinR + py * cosR) * 1.45 + waveX + driftB_y;
       const c2 = sampleField(fieldB, rx, ry);
 
       // Interference combination: tight bright clusters morphing in place

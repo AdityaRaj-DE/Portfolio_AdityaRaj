@@ -12,28 +12,28 @@ export const POND_CONFIG: PondConfig = {
   maxRipples: 28,
   maxPellets: 40,
   pelletLifetimeSec: 8,
-  foodSeekRadiusPx: 380,
-  startleDistancePx: 120,
+  foodSeekRadiusPx: 300,
+  startleDistancePx: 90,
 
-  // Koi size & individual variation ranges
+  // Koi size & individual variation ranges (scaled down 25% for more open pond)
   size: {
-    desktopViewportRatio: 0.32,
-    desktopLengthRange: { min: 210, max: 320 },
-    mobileViewportRatio: 0.4,
-    mobileLengthRange: { min: 150, max: 205 },
+    desktopViewportRatio: 0.24,
+    desktopLengthRange: { min: 158, max: 240 },
+    mobileViewportRatio: 0.3,
+    mobileLengthRange: { min: 112, max: 154 },
     individualScaleRange: { min: 0.86, max: 1.12 },
     widthRatio: 0.148,
   },
 
-  // Controlled random glide + hover + turn movement ranges (long calm glides, infrequent turns)
+  // Controlled random glide + hover + turn movement ranges (scaled 25% with pond)
   movement: {
-    baseSpeed: 36,
-    maxSpeed: 88,
-    hoverSpeedRange: { min: 0.16, max: 0.38 }, // ~6-14 px/s near-still hover
+    baseSpeed: 27,
+    maxSpeed: 66,
+    hoverSpeedRange: { min: 0.18, max: 0.4 },
     hoverProbability: 0.25,
     glideDurationRange: { min: 5.2, max: 10.5 },
     turnDurationRange: { min: 1.0, max: 2.2 },
-    glideSpeedRange: { min: 0.65, max: 1.18 }, // ~24-42 px/s cruise
+    glideSpeedRange: { min: 0.65, max: 1.18 },
     turnSpeedRange: { min: 0.6, max: 0.88 },
     glideDriftRateMax: 0.04,
     turnRateRange: { min: 0.18, max: 0.42 },
@@ -157,3 +157,51 @@ export const KOI_PALETTES: Record<
     eye: "#081214",
   },
 };
+
+export const FOLIAGE_PALETTES = {
+  rock: {
+    lit: "#cfc7b2",
+    mid: "#6e7a6d",
+    shade: "#2c3832",
+    moss: "#5c8c5a",
+    foam: "rgba(186, 240, 232, 0.45)",
+  },
+  bush: {
+    lit: "#92cc74",
+    mid: "#468249",
+    shade: "#1e452a",
+  },
+} as const;
+
+export const FOLIAGE_LAYOUT: Array<{
+  id: string;
+  kind: "rock" | "bush";
+  nx: number;
+  ny: number;
+  rRatio: number;
+  seed: number;
+}> = [
+  // Top-left bank outcrop
+  { id: "rock-tl", kind: "rock", nx: 0.05, ny: 0.08, rRatio: 0.09, seed: 11 },
+  { id: "bush-tl-1", kind: "bush", nx: 0.12, ny: 0.05, rRatio: 0.065, seed: 23 },
+  { id: "bush-tl-2", kind: "bush", nx: 0.03, ny: 0.19, rRatio: 0.07, seed: 37 },
+
+  // Top-right bank & overhanging bushes
+  { id: "rock-tr", kind: "rock", nx: 0.94, ny: 0.11, rRatio: 0.085, seed: 41 },
+  { id: "bush-tr-1", kind: "bush", nx: 0.87, ny: 0.06, rRatio: 0.072, seed: 53 },
+  { id: "bush-tr-2", kind: "bush", nx: 0.96, ny: 0.24, rRatio: 0.068, seed: 67 },
+
+  // Mid-right shoreline boulder cluster
+  { id: "rock-mr-1", kind: "rock", nx: 0.95, ny: 0.52, rRatio: 0.095, seed: 79 },
+  { id: "rock-mr-2", kind: "rock", nx: 0.89, ny: 0.59, rRatio: 0.055, seed: 83 },
+  { id: "bush-mr", kind: "bush", nx: 0.97, ny: 0.43, rRatio: 0.06, seed: 97 },
+
+  // Bottom-right overhanging foliage
+  { id: "rock-br", kind: "rock", nx: 0.93, ny: 0.91, rRatio: 0.082, seed: 109 },
+  { id: "bush-br-1", kind: "bush", nx: 0.84, ny: 0.95, rRatio: 0.075, seed: 127 },
+  { id: "bush-br-2", kind: "bush", nx: 0.96, ny: 0.82, rRatio: 0.062, seed: 139 },
+
+  // Bottom-left mossy bank
+  { id: "rock-bl", kind: "rock", nx: 0.06, ny: 0.9, rRatio: 0.085, seed: 151 },
+  { id: "bush-bl", kind: "bush", nx: 0.14, ny: 0.94, rRatio: 0.065, seed: 163 },
+];

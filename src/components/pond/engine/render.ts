@@ -4,6 +4,7 @@ import type {
   PondStateSnapshot,
 } from "@/types/pond";
 import { KOI_PALETTES, POND_CONFIG } from "../pondConfig";
+import { drawPondFoliage } from "./foliage";
 import type { PondWorld } from "./pond";
 import { drawPondWater } from "./water";
 
@@ -170,7 +171,7 @@ function drawAsciiKoi(
   const palette = KOI_PALETTES[koi.pattern];
   const scale = 1 - koi.depth * 0.24;
   const alpha = Math.max(0.34, 1 - koi.depth * 0.56);
-  const cell = koi.depth > 0.45 ? 6 : 5;
+  const cell = koi.depth > 0.45 ? 5 : 4;
   const maxHalfWidth = koi.length * POND_CONFIG.size.widthRatio * scale;
 
   const segs = koi.renderSegments;
@@ -490,4 +491,7 @@ export function renderPond(
   for (const koi of sortedKoi) {
     if (koi.depth <= 0.35) drawAsciiKoi(ctx, koi, snapshot);
   }
+
+  // Surrounding ASCII rocks & overhanging bushes with sun shadows
+  drawPondFoliage(ctx, world.obstacles, nowSec);
 }

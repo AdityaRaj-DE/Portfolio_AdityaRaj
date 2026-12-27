@@ -5,6 +5,7 @@ import type {
   LilyPad,
   PondCurrent,
   PondMood,
+  PondObstacle,
   PondStateSnapshot,
   PondTarget,
   RectBox,
@@ -15,6 +16,7 @@ import type {
 import type { DomainId, SimulationId } from "@/types/portfolio";
 import { DOMAINS } from "@/content/portfolio";
 import { POND_CONFIG } from "../pondConfig";
+import { createPondObstacles, resizePondObstacles } from "./foliage";
 import { easeInOutCubic, lerp } from "./math";
 import { computeKoiLength, createKoiList, stepKoi } from "./koi";
 
@@ -26,6 +28,7 @@ export interface PondWorld {
   pellets: FoodPellet[];
   ripples: Ripple[];
   pads: LilyPad[];
+  obstacles: PondObstacle[];
   patches: LightPatch[];
   bubbles: WaterBubble[];
   specks: WaterSpeck[];
@@ -136,6 +139,7 @@ export function createPondWorld(width: number, height: number): PondWorld {
     pellets,
     ripples,
     pads: createPadPool(width, height),
+    obstacles: createPondObstacles(width, height),
     patches,
     bubbles,
     specks,
@@ -184,6 +188,8 @@ export function resizePondWorld(
     pad.targetY *= sy;
   }
 
+  resizePondObstacles(world.obstacles, width, height);
+
   for (const speck of world.specks) {
     speck.x *= sx;
     speck.y *= sy;
@@ -226,8 +232,24 @@ export function dropFood(world: PondWorld, x: number, y: number) {
     const angle = (dropped / 10) * Math.PI * 2 + (dropped % 3) * 0.25;
     const dist = 8 + (dropped % 4) * 8;
     p.active = true;
-    p.x = x + Math.cos(angle) * dist;
-    p.y = y + Math.sin(angle) * dist;
+    let px = x + Math.cos(angle) * dist;
+    let py = y + Math.sin(angle) * dist;
+
+    // Push food outside rocks/bushes into open water
+    for (const obs of world.obstacles) {
+      const dx = px - obs.x;
+      const dy = py - obs.y;
+      const d = Math.hypot(dx, dy);
+      if (d < obs.radius + 10) {
+        const nx = d > 0.01 ? dx / d : 1;
+        const ny = d > 0.01 ? dy / d : 0;
+        px = obs.x + nx * (obs.radius + 12);
+        py = obs.y + ny * (obs.radius + 12);
+      }
+    }
+
+    p.x = px;
+    p.y = py;
     p.vx = Math.cos(angle) * 10;
     p.vy = Math.sin(angle) * 10;
     p.radius = 3.2;
@@ -339,7 +361,7 @@ function updateMoodTargets(
     const isActiveDomain =
       mood === "work" && pad.domainId === snapshot.activeDomain;
     pad.highlighted = isActiveDomain;
-    const baseR = pad.domainId ? 88 : 96 - (i % 3) * 16;
+    const baseR = (pad.domainId ? 88 : 96 - (i % 3) * 16) * 0.75;
     pad.targetRadius = baseR * baseScale * (isActiveDomain ? 1.15 : 1);
   }
 
@@ -460,6 +482,7 @@ export function stepPondWorld(
       world.target,
       world.current,
       world.avoidRects,
+      world.obstacles,
       world.width,
       world.height,
       dt,

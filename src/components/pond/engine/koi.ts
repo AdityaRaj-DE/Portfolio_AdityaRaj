@@ -5,6 +5,7 @@ import type {
   KoiSegment,
   KoiTurnStyle,
   PondCurrent,
+  PondObstacle,
   PondTarget,
   RectBox,
 } from "@/types/pond";
@@ -19,10 +20,12 @@ import {
 import { clamp, lerp, normalizeAngle, randomInRange } from "./math";
 import {
   computeBoundaryAvoidance,
+  computeObstacleAvoidance,
   computePanelAvoidance,
   computeScopedTargetAngle,
   computeSpatialSeparation,
   findNearestPellet,
+  resolveObstacleCollisions,
   updateKoiMotionPhase,
 } from "./steering";
 
@@ -155,6 +158,7 @@ export function stepKoi(
   target: PondTarget | null,
   current: PondCurrent | null,
   avoidRects: RectBox[],
+  obstacles: PondObstacle[],
   width: number,
   height: number,
   dt: number,
@@ -193,8 +197,9 @@ export function stepKoi(
     }
   }
 
-  // 2. Spatial awareness, panel avoidance, and boundary banking
+  // 2. Spatial awareness, rock/bush wall avoidance, panel avoidance, and boundary banking
   desiredAngle = computeSpatialSeparation(koi, allKoi, desiredAngle);
+  desiredAngle = computeObstacleAvoidance(koi, obstacles, desiredAngle);
   if (!seekingFood) {
     desiredAngle = computePanelAvoidance(koi, avoidRects, desiredAngle);
   }
@@ -221,6 +226,9 @@ export function stepKoi(
   head.x = clamp(head.x + dx, -60, width + 60);
   head.y = clamp(head.y + dy, -60, height + 60);
   head.angle = koi.angle;
+
+  // Hard wall enforcement so koi never swim on top of rocks or bushes
+  resolveObstacleCollisions(koi, obstacles);
 
   // 5. Follow-the-leader spine chain (BEND clamp) + render-time lateral wave
   solveFollowTheLeaderSpine(koi);

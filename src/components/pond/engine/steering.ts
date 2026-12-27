@@ -1,6 +1,7 @@
 import type {
   FoodPellet,
   KoiEntity,
+  PondObstacle,
   PondTarget,
   RectBox,
 } from "@/types/pond";
@@ -239,4 +240,72 @@ export function computePanelAvoidance(
   }
 
   return adjusted;
+}
+
+/**
+ * Forward feeler + smooth banking around rocks and shoreline bushes.
+ */
+export function computeObstacleAvoidance(
+  koi: KoiEntity,
+  obstacles: PondObstacle[],
+  desiredAngle: number
+): number {
+  if (obstacles.length === 0) return desiredAngle;
+
+  const head = koi.segments[0];
+  const feelerDist = koi.length * 0.52;
+  const feelX = head.x + Math.cos(koi.angle) * feelerDist;
+  const feelY = head.y + Math.sin(koi.angle) * feelerDist;
+
+  let adjusted = desiredAngle;
+  for (let i = 0; i < obstacles.length; i++) {
+    const obs = obstacles[i];
+    const clearance = obs.radius + 24;
+    const dHead = Math.hypot(head.x - obs.x, head.y - obs.y);
+    const dFeel = Math.hypot(feelX - obs.x, feelY - obs.y);
+
+    if (dHead < clearance || dFeel < clearance) {
+      const away = Math.atan2(head.y - obs.y, head.x - obs.x);
+      adjusted += normalizeAngle(away - adjusted) * 0.78;
+    }
+  }
+
+  return adjusted;
+}
+
+/**
+ * Hard wall boundary projection: guarantees koi never swim on top of rocks/bushes.
+ */
+export function resolveObstacleCollisions(
+  koi: KoiEntity,
+  obstacles: PondObstacle[]
+) {
+  const head = koi.segments[0];
+  const headClearance = 10;
+
+  for (let i = 0; i < obstacles.length; i++) {
+    const obs = obstacles[i];
+    const minDist = obs.radius + headClearance;
+    const dx = head.x - obs.x;
+    const dy = head.y - obs.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist < minDist) {
+      const nx = dist > 0.01 ? dx / dist : 1;
+      const ny = dist > 0.01 ? dy / dist : 0;
+      head.x = obs.x + nx * minDist;
+      head.y = obs.y + ny * minDist;
+
+      // Slide heading smoothly tangent to the obstacle wall
+      const outward = Math.atan2(ny, nx);
+      const diff = normalizeAngle(koi.angle - outward);
+      if (Math.abs(diff) < Math.PI * 0.5) {
+        // Already heading outward
+        continue;
+      }
+      const tangent = outward + (diff >= 0 ? Math.PI * 0.52 : -Math.PI * 0.52);
+      koi.angle = normalizeAngle(tangent);
+      head.angle = koi.angle;
+    }
+  }
 }

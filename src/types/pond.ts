@@ -10,6 +10,21 @@ export type KoiMotionPhase = "glide" | "turn";
 
 export type KoiTurnStyle = "subtle-arc" | "balanced" | "snappy";
 
+export type PondObstacleKind = "rock" | "bush";
+
+export interface PondObstacle {
+  id: string;
+  kind: PondObstacleKind;
+  nx: number; // normalized viewport x (0..1)
+  ny: number; // normalized viewport y (0..1)
+  rRatio: number; // radius relative to min(width, height)
+  x: number;
+  y: number;
+  radius: number;
+  seed: number;
+  swayPhase: number;
+}
+
 export interface NumericRange {
   min: number;
   max: number;
