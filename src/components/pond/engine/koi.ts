@@ -235,8 +235,8 @@ export function stepKoi(
   // Hard wall enforcement so koi never swim on top of rocks or bushes
   resolveObstacleCollisions(koi, obstacles, width, height);
 
-  // 5. Follow-the-leader spine chain (BEND clamp) + body-wide wall projection + render wave
-  solveFollowTheLeaderSpine(koi);
+  // 5. Hard safety bound on head BEFORE spine solve so trailing segments follow smoothly
   resolveObstacleCollisions(koi, obstacles, width, height);
+  solveFollowTheLeaderSpine(koi);
   buildRenderSpine(koi, dt);
 }

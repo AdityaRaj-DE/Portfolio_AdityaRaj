@@ -243,8 +243,9 @@ export function computePanelAvoidance(
 }
 
 /**
- * Forward feeler + summed repulsion around rocks and shoreline bushes
- * so overlapping corner clusters push cleanly toward open water without trapping.
+ * Multi-feeler predictive avoidance around rocks and shoreline bushes:
+ * detects obstacles well ahead of the fish so it turns smoothly early
+ * and maintains a comfortable distance without sudden snaps.
  */
 export function computeObstacleAvoidance(
   koi: KoiEntity,
@@ -254,45 +255,56 @@ export function computeObstacleAvoidance(
   if (obstacles.length === 0) return desiredAngle;
 
   const head = koi.segments[0];
-  const feelerDist = koi.length * 0.56;
-  const feelX = head.x + Math.cos(koi.angle) * feelerDist;
-  const feelY = head.y + Math.sin(koi.angle) * feelerDist;
+  const bodyHalfWidth = koi.length * POND_CONFIG.size.widthRatio;
+  const comfortMargin = bodyHalfWidth + 46;
+
+  // Far feeler, mid feeler, and angled whiskers for early smooth turning
+  const feelers = [
+    { dist: koi.length * 0.9, offset: 0, weight: 1.0 },
+    { dist: koi.length * 0.5, offset: 0, weight: 1.35 },
+    { dist: koi.length * 0.65, offset: 0.38, weight: 0.85 },
+    { dist: koi.length * 0.65, offset: -0.38, weight: 0.85 },
+  ];
 
   let repelX = 0;
   let repelY = 0;
 
   for (let i = 0; i < obstacles.length; i++) {
     const obs = obstacles[i];
-    const clearance = obs.radius + 32;
-    const dHead = Math.hypot(head.x - obs.x, head.y - obs.y);
-    const dFeel = Math.hypot(feelX - obs.x, feelY - obs.y);
+    const clearance = obs.radius + comfortMargin;
 
+    const dHead = Math.hypot(head.x - obs.x, head.y - obs.y);
     if (dHead < clearance) {
-      const weight = (clearance - dHead) / clearance;
-      const dx = head.x - obs.x;
-      const dy = head.y - obs.y;
-      const len = Math.hypot(dx, dy) || 1;
-      repelX += (dx / len) * weight * 1.4;
-      repelY += (dy / len) * weight * 1.4;
-    } else if (dFeel < clearance) {
-      const weight = (clearance - dFeel) / clearance;
-      const dx = feelX - obs.x;
-      const dy = feelY - obs.y;
-      const len = Math.hypot(dx, dy) || 1;
-      repelX += (dx / len) * weight;
-      repelY += (dy / len) * weight;
+      const w = Math.pow((clearance - dHead) / clearance, 0.85) * 1.8;
+      const len = dHead || 1;
+      repelX += ((head.x - obs.x) / len) * w;
+      repelY += ((head.y - obs.y) / len) * w;
+    }
+
+    for (let f = 0; f < feelers.length; f++) {
+      const fl = feelers[f];
+      const fa = koi.angle + fl.offset;
+      const fx = head.x + Math.cos(fa) * fl.dist;
+      const fy = head.y + Math.sin(fa) * fl.dist;
+      const dFeel = Math.hypot(fx - obs.x, fy - obs.y);
+      if (dFeel < clearance) {
+        const w = ((clearance - dFeel) / clearance) * fl.weight;
+        const len = dFeel || 1;
+        repelX += ((fx - obs.x) / len) * w;
+        repelY += ((fy - obs.y) / len) * w;
+      }
     }
   }
 
   if (repelX === 0 && repelY === 0) return desiredAngle;
 
   const awayAngle = Math.atan2(repelY, repelX);
-  return desiredAngle + normalizeAngle(awayAngle - desiredAngle) * 0.85;
+  const strength = Math.min(0.95, Math.hypot(repelX, repelY) * 0.65);
+  return desiredAngle + normalizeAngle(awayAngle - desiredAngle) * strength;
 }
 
 /**
- * Multi-pass hard wall boundary projection on head, shoulder, mid-body, and tail:
- * guarantees no part of the koi swims under rocks or foliage.
+ * Smooth safety boundary on the head only (never snaps angle or breaks spine segments).
  */
 export function resolveObstacleCollisions(
   koi: KoiEntity,
@@ -300,70 +312,27 @@ export function resolveObstacleCollisions(
   width: number,
   height: number
 ) {
-  const segs = koi.segments;
-  const head = segs[0];
-  const bodyHalfWidth = koi.length * POND_CONFIG.size.widthRatio * (1 - koi.depth * 0.24);
-  const checkIndices = [0, 4, 9, segs.length - 1];
-
-  let netNx = 0;
-  let netNy = 0;
-  let headHit = false;
+  const head = koi.segments[0];
+  const headClearance = koi.length * POND_CONFIG.size.widthRatio * 0.7 + 12;
 
   for (let pass = 0; pass < 2; pass++) {
-    for (let ci = 0; ci < checkIndices.length; ci++) {
-      const idx = checkIndices[ci];
-      const seg = segs[idx];
-      if (!seg) continue;
+    for (let i = 0; i < obstacles.length; i++) {
+      const obs = obstacles[i];
+      const minDist = obs.radius + headClearance;
+      const dx = head.x - obs.x;
+      const dy = head.y - obs.y;
+      const dist = Math.hypot(dx, dy);
 
-      const segClearance =
-        idx === 0
-          ? bodyHalfWidth * 0.72 + 8
-          : idx === 4
-            ? bodyHalfWidth * 0.95 + 6
-            : bodyHalfWidth * 0.45 + 6;
-
-      for (let i = 0; i < obstacles.length; i++) {
-        const obs = obstacles[i];
-        const minDist = obs.radius + segClearance;
-        const dx = seg.x - obs.x;
-        const dy = seg.y - obs.y;
-        const dist = Math.hypot(dx, dy);
-
-        if (dist < minDist) {
-          const nx = dist > 0.01 ? dx / dist : width * 0.5 - obs.x;
-          const ny = dist > 0.01 ? dy / dist : height * 0.5 - obs.y;
-          const nLen = Math.hypot(nx, ny) || 1;
-          const ux = nx / nLen;
-          const uy = ny / nLen;
-          seg.x = obs.x + ux * minDist;
-          seg.y = obs.y + uy * minDist;
-
-          if (idx === 0) {
-            netNx += ux;
-            netNy += uy;
-            headHit = true;
-          }
-        }
+      if (dist < minDist) {
+        const nx = dist > 0.01 ? dx / dist : width * 0.5 - obs.x;
+        const ny = dist > 0.01 ? dy / dist : height * 0.5 - obs.y;
+        const nLen = Math.hypot(nx, ny) || 1;
+        head.x = obs.x + (nx / nLen) * minDist;
+        head.y = obs.y + (ny / nLen) * minDist;
       }
     }
   }
 
-  head.x = Math.max(16, Math.min(width - 16, head.x));
-  head.y = Math.max(16, Math.min(height - 16, head.y));
-
-  if (!headHit) return;
-
-  const nLen = Math.hypot(netNx, netNy) || 1;
-  const ux = netNx / nLen;
-  const uy = netNy / nLen;
-  const hx = Math.cos(koi.angle);
-  const hy = Math.sin(koi.angle);
-
-  if (hx * ux + hy * uy < 0.15) {
-    const outward = Math.atan2(uy, ux);
-    const diff = normalizeAngle(koi.angle - outward);
-    const tangent = outward + (diff >= 0 ? Math.PI * 0.44 : -Math.PI * 0.44);
-    koi.angle = normalizeAngle(tangent);
-    head.angle = koi.angle;
-  }
+  head.x = Math.max(18, Math.min(width - 18, head.x));
+  head.y = Math.max(18, Math.min(height - 18, head.y));
 }
