@@ -10,6 +10,7 @@ import type {
 } from "@/types/pond";
 import { POND_CONFIG, PROJECT_KOI_META } from "../pondConfig";
 import {
+  integrateFishSpeed,
   updateAnatomicalSpine,
   updateBurstAndCoast,
   updateTurningAndFins,
@@ -142,7 +143,6 @@ export function stepKoi(
   calmness: number,
   onEatPellet: (pellet: FoodPellet) => void
 ) {
-  const { movement } = POND_CONFIG;
   const head = koi.segments[0];
   const startled = koi.startleUntil > nowSec;
 
@@ -181,29 +181,13 @@ export function stepKoi(
   }
   desiredAngle = computeBoundaryAvoidance(koi, width, height, desiredAngle);
 
-  // 3. Burst-and-coast propulsion & subtle/snappy turning + side fins
+  // 3. Burst-and-coast propulsion, subtle/snappy turning & side fins
   updateBurstAndCoast(koi, seekingFood, startled, dt, nowSec);
   const angleDiff = normalizeAngle(desiredAngle - koi.angle);
   updateTurningAndFins(koi, angleDiff, startled, seekingFood, dt, nowSec);
 
-  // 4. Speed responds to swimEnergy bursts and calmness
-  const speedBase =
-    movement.baseSpeed * (1 - calmness * movement.contactCalmFactor);
-  const burstBoost = 1 + koi.swimEnergy * 0.45;
-
-  koi.targetSpeed = startled
-    ? speedBase * movement.startleSpeedMultiplier
-    : seekingFood
-      ? speedBase * movement.seekSpeedMultiplier
-      : koi.happyUntil > nowSec
-        ? speedBase * 1.4
-        : speedBase * koi.cruiseSpeedFactor * burstBoost;
-
-  koi.speed = lerp(
-    koi.speed,
-    koi.targetSpeed,
-    Math.min(1, dt * (startled ? 6.5 : 3.2))
-  );
+  // 4. Thrust-driven speed integration (fast tail wiggle -> real acceleration; coast -> drag)
+  integrateFishSpeed(koi, seekingFood, startled, calmness, dt);
   koi.depth = lerp(koi.depth, koi.targetDepth, Math.min(1, dt * 1.5));
 
   // Move head (+ water current drift if active)

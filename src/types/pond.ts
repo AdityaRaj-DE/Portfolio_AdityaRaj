@@ -171,6 +171,9 @@ export interface KoiSizeConfig {
 
 export interface KoiMovementConfig {
   baseSpeed: number;
+  maxSpeed: number;
+  hoverSpeedRange: NumericRange;
+  hoverProbability: number;
   glideDurationRange: NumericRange;
   turnDurationRange: NumericRange;
   glideSpeedRange: NumericRange;
@@ -199,8 +202,9 @@ export interface KoiSpatialConfig {
 }
 
 export interface KoiBiomechanicsConfig {
-  rigidTorsoRatio: number;
-  tailFlexStartRatio: number;
+  thrustAccel: number;
+  waterDrag: number;
+  turnFlickEnergy: number;
   kickIntervalRange: NumericRange;
   kickDurationRange: NumericRange;
   kickEnergyBoost: number;

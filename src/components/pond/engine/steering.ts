@@ -21,10 +21,20 @@ export function updateKoiMotionPhase(koi: KoiEntity, nowSec: number, dt: number)
       koi.cruiseSpeedFactor = randomInRange(movement.turnSpeedRange);
       const sign = Math.random() < 0.5 ? -1 : 1;
       koi.turnRate = sign * randomInRange(movement.turnRateRange);
+      // Sudden tail flick when initiating a turn
+      koi.swimEnergy = Math.max(
+        koi.swimEnergy,
+        POND_CONFIG.biomechanics.turnFlickEnergy
+      );
+      koi.kickEndsAt = nowSec + 0.32;
     } else {
       koi.motionPhase = "glide";
       koi.phaseEndsAt = nowSec + randomInRange(movement.glideDurationRange);
-      koi.cruiseSpeedFactor = randomInRange(movement.glideSpeedRange);
+      // Allow some glides to be very slow near-still hovers
+      const isHover = Math.random() < movement.hoverProbability;
+      koi.cruiseSpeedFactor = isHover
+        ? randomInRange(movement.hoverSpeedRange)
+        : randomInRange(movement.glideSpeedRange);
       koi.turnRate = (Math.random() * 2 - 1) * movement.glideDriftRateMax;
     }
   }
