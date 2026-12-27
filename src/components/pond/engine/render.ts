@@ -2,134 +2,10 @@ import type {
   KoiEntity,
   LilyPad,
   PondStateSnapshot,
-  PondWaterPalette,
 } from "@/types/pond";
 import { KOI_PALETTES, POND_CONFIG } from "../pondConfig";
 import type { PondWorld } from "./pond";
-
-let cachedCausticTile: HTMLCanvasElement | null = null;
-
-function getCausticTile(): HTMLCanvasElement {
-  if (cachedCausticTile) return cachedCausticTile;
-  const size = 256;
-  const off = document.createElement("canvas");
-  off.width = size;
-  off.height = size;
-  const octx = off.getContext("2d");
-  if (octx) {
-    octx.clearRect(0, 0, size, size);
-    const loops = [
-      [54, 64, 46],
-      [148, 52, 54],
-      [212, 146, 48],
-      [96, 178, 58],
-      [184, 214, 42],
-      [34, 210, 38],
-    ];
-    for (const [x, y, r] of loops) {
-      const g = octx.createRadialGradient(x, y, r * 0.2, x, y, r);
-      g.addColorStop(0, "rgba(128, 240, 224, 0)");
-      g.addColorStop(0.65, "rgba(128, 240, 224, 0.08)");
-      g.addColorStop(0.85, "rgba(164, 248, 234, 0.14)");
-      g.addColorStop(1, "rgba(128, 240, 224, 0)");
-      octx.fillStyle = g;
-      octx.beginPath();
-      octx.arc(x, y, r, 0, Math.PI * 2);
-      octx.fill();
-    }
-  }
-  cachedCausticTile = off;
-  return off;
-}
-
-function drawWater(
-  ctx: CanvasRenderingContext2D,
-  world: PondWorld,
-  palette: PondWaterPalette,
-  nowSec: number
-) {
-  const { width, height } = world;
-
-  // 1. Deep teal radial gradient (lighter sunlit turquoise center-right)
-  const grad = ctx.createRadialGradient(
-    width * 0.68,
-    height * 0.42,
-    Math.min(width, height) * 0.05,
-    width * 0.55,
-    height * 0.48,
-    Math.max(width, height) * 0.88
-  );
-  grad.addColorStop(0, palette.center);
-  grad.addColorStop(0.55, palette.deepTint);
-  grad.addColorStop(1, palette.edge);
-
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, width, height);
-
-  // 2. Dappled light patches
-  for (const patch of world.patches) {
-    const pGrad = ctx.createRadialGradient(
-      patch.x,
-      patch.y,
-      0,
-      patch.x,
-      patch.y,
-      patch.radius
-    );
-    pGrad.addColorStop(0, palette.dapple);
-    pGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = pGrad;
-    ctx.beginPath();
-    ctx.arc(patch.x, patch.y, patch.radius, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // 3. Cheap pre-rendered caustic tile drift
-  if (!world.lowDetailMode && typeof document !== "undefined") {
-    const tile = getCausticTile();
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.55 * world.moodBrightness;
-    const shiftX = (nowSec * 9) % 256;
-    const shiftY = (nowSec * 6) % 256;
-    ctx.translate(shiftX - 256, shiftY - 256);
-    for (let x = 0; x < width + 512; x += 256) {
-      for (let y = 0; y < height + 512; y += 256) {
-        ctx.drawImage(tile, x, y);
-      }
-    }
-    ctx.restore();
-  }
-
-  // 4. Tiny rising bubbles & sparse "~" specks
-  if (!world.lowDetailMode) {
-    ctx.save();
-    for (const b of world.bubbles) {
-      ctx.globalAlpha = b.alpha;
-      ctx.strokeStyle = "rgba(186, 240, 232, 0.55)";
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-
-    ctx.font = "11px monospace";
-    ctx.fillStyle = palette.speck;
-    for (const s of world.specks) {
-      const dx = Math.sin(nowSec * 0.45 + s.phase) * 7;
-      ctx.fillText("~", s.x + dx, s.y);
-    }
-    ctx.restore();
-  }
-
-  // 5. Mood depth vignette (intro brightest, contact deepest)
-  if (world.moodBrightness < 0.99) {
-    ctx.save();
-    ctx.fillStyle = `rgba(2, 10, 12, ${(1 - world.moodBrightness) * 0.55})`;
-    ctx.fillRect(0, 0, width, height);
-    ctx.restore();
-  }
-}
+import { drawPondWater } from "./water";
 
 function drawLilyPad(
   ctx: CanvasRenderingContext2D,
@@ -500,30 +376,49 @@ export function renderPond(
   nowSec: number
 ) {
   const palette = POND_CONFIG.waterThemes[snapshot.waterTheme];
-  drawWater(ctx, world, palette, nowSec);
+  drawPondWater(ctx, world, palette, nowSec);
 
-  // Ripples
+  // ASCII + ring ripples
+  ctx.save();
+  ctx.font = "11px monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
   for (const r of world.ripples) {
     if (!r.active) continue;
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, r.opacity);
-    ctx.strokeStyle =
+    const op = Math.max(0, r.opacity);
+    const color =
       r.accent === "emerald"
-        ? "rgba(16, 185, 129, 0.88)"
-        : "rgba(190, 244, 236, 0.72)";
-    ctx.lineWidth = 1.4;
+        ? "rgba(16, 185, 129, 0.9)"
+        : "rgba(190, 244, 236, 0.78)";
+
+    ctx.globalAlpha = op;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.1;
     ctx.beginPath();
     ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
     ctx.stroke();
 
-    if (r.radius > 16) {
-      ctx.globalAlpha = Math.max(0, r.opacity * 0.45);
-      ctx.beginPath();
-      ctx.arc(r.x, r.y, r.radius * 0.62, 0, Math.PI * 2);
-      ctx.stroke();
+    // Directional ASCII glyphs along the ripple crest
+    ctx.fillStyle = color;
+    const glyphCount = Math.max(8, Math.min(20, Math.round(r.radius / 6)));
+    for (let g = 0; g < glyphCount; g++) {
+      const a = (g / glyphCount) * Math.PI * 2;
+      const gx = r.x + Math.cos(a) * r.radius;
+      const gy = r.y + Math.sin(a) * r.radius;
+      const tx = -Math.sin(a);
+      const ty = Math.cos(a);
+      const ch =
+        Math.abs(ty) < 0.38
+          ? "-"
+          : Math.abs(tx) < 0.38
+            ? "|"
+            : tx * ty > 0
+              ? "\\"
+              : "/";
+      ctx.fillText(ch, gx, gy);
     }
-    ctx.restore();
   }
+  ctx.restore();
 
   // Food pellets
   for (const p of world.pellets) {

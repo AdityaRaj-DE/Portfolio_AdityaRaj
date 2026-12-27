@@ -463,6 +463,12 @@ export function stepPondWorld(
         spawnRipple(world, pellet.x, pellet.y, 0.55, "water");
       }
     );
+
+    // Subtle tail wake ripple during active tail kicks
+    if (koi.kick > 0.65 && Math.random() < dt * 2.4) {
+      const tail = koi.segments[koi.segments.length - 1];
+      spawnRipple(world, tail.x, tail.y, 0.32, "water");
+    }
   }
 }
 
