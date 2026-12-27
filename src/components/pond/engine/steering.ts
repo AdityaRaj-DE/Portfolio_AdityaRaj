@@ -146,7 +146,9 @@ export function computeSpatialSeparation(
     const minDist = Math.min(dHead, dMid);
     const refPt = dHead <= dMid ? oh : om;
 
-    if (minDist > 0.01 && minDist < sepRadius) {
+    // Only nudge if both koi are at similar depth (different-depth koi glide past each other)
+    const depthDiff = Math.abs(koi.depth - other.depth);
+    if (depthDiff < spatial.separationDepthThreshold && minDist > 0.01 && minDist < sepRadius) {
       const push = (sepRadius - minDist) / sepRadius;
       sepX += ((head.x - refPt.x) / minDist) * push;
       sepY += ((head.y - refPt.y) / minDist) * push;
@@ -163,7 +165,7 @@ export function computeSpatialSeparation(
 
   if (sepX !== 0 || sepY !== 0) {
     const sepAngle = Math.atan2(sepY, sepX);
-    adjusted += normalizeAngle(sepAngle - adjusted) * 0.45;
+    adjusted += normalizeAngle(sepAngle - adjusted) * spatial.separationStrength;
   }
 
   // If 2+ other koi are already meeting nearby, deflect around the crowd

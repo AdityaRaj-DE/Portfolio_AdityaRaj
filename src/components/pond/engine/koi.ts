@@ -58,15 +58,6 @@ export function createKoiList(
   const ambientPatterns: KoiPattern[] = ["kohaku", "sanke", "yamabuki"];
   const turnStyles: KoiTurnStyle[] = ["subtle-arc", "balanced", "snappy"];
   const kois: KoiEntity[] = [];
-  const isMobile = width < POND_CONFIG.mobileBreakpoint;
-
-  const spawnZones: Array<[number, number, number]> = [
-    [0.74, 0.24, 2.6],
-    [0.84, 0.68, -2.3],
-    [0.54, 0.78, -0.5],
-    [0.32, 0.24, 0.45],
-    [0.58, 0.44, 1.9],
-  ];
 
   for (let i = 0; i < count; i++) {
     const meta = PROJECT_KOI_META[i];
@@ -74,9 +65,20 @@ export function createKoiList(
       ? meta.pattern
       : ambientPatterns[i % ambientPatterns.length];
 
-    const [sx, sy, sa] = spawnZones[i % spawnZones.length];
-    const startX = width * (isMobile ? 0.22 + ((i * 0.18) % 0.6) : sx);
-    const startY = height * (isMobile ? 0.2 + ((i * 0.2) % 0.62) : sy);
+    // Random spawn position & heading on every refresh, with soft spacing
+    let startX = width * (0.14 + Math.random() * 0.72);
+    let startY = height * (0.14 + Math.random() * 0.72);
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const tooClose = kois.some(
+        (other) =>
+          Math.hypot(other.segments[0].x - startX, other.segments[0].y - startY) <
+          130
+      );
+      if (!tooClose) break;
+      startX = width * (0.14 + Math.random() * 0.72);
+      startY = height * (0.14 + Math.random() * 0.72);
+    }
+    const sa = Math.random() * Math.PI * 2;
 
     const sizeFactor = randomInRange(POND_CONFIG.size.individualScaleRange);
     const length = computeKoiLength(width, height, sizeFactor);

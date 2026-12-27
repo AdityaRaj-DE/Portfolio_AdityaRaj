@@ -197,6 +197,8 @@ export interface KoiMovementConfig {
 
 export interface KoiSpatialConfig {
   separationLengthFactor: number;
+  separationStrength: number;
+  separationDepthThreshold: number;
   crowdRadiusLengthFactor: number;
   maxKoiPerZone: number;
   crowdDeflectStrength: number;

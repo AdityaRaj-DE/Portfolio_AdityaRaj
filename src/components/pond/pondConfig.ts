@@ -25,19 +25,19 @@ export const POND_CONFIG: PondConfig = {
     widthRatio: 0.148,
   },
 
-  // Controlled random glide + hover + turn movement ranges
+  // Controlled random glide + hover + turn movement ranges (long calm glides, infrequent turns)
   movement: {
     baseSpeed: 36,
     maxSpeed: 88,
-    hoverSpeedRange: { min: 0.14, max: 0.36 }, // ~5-13 px/s near-still hover
-    hoverProbability: 0.28,
-    glideDurationRange: { min: 2.6, max: 5.4 },
-    turnDurationRange: { min: 0.85, max: 1.75 },
+    hoverSpeedRange: { min: 0.16, max: 0.38 }, // ~6-14 px/s near-still hover
+    hoverProbability: 0.25,
+    glideDurationRange: { min: 5.2, max: 10.5 },
+    turnDurationRange: { min: 1.0, max: 2.2 },
     glideSpeedRange: { min: 0.65, max: 1.18 }, // ~24-42 px/s cruise
-    turnSpeedRange: { min: 0.58, max: 0.88 },
-    glideDriftRateMax: 0.07,
-    turnRateRange: { min: 0.28, max: 0.62 },
-    wanderMaxTurnRate: 0.78,
+    turnSpeedRange: { min: 0.6, max: 0.88 },
+    glideDriftRateMax: 0.04,
+    turnRateRange: { min: 0.18, max: 0.42 },
+    wanderMaxTurnRate: 0.58,
     seekSpeedMultiplier: 1.65,
     seekMaxTurnRate: 2.85,
     startleSpeedMultiplier: 2.15,
@@ -48,7 +48,7 @@ export const POND_CONFIG: PondConfig = {
 
   // Real-life fish biomechanics: follow-the-leader BEND clamp, render-time swim wave, thrust/drag
   biomechanics: {
-    jointMaxBendRad: 0.24,
+    jointMaxBendRad: 0.15,
     swimWaveAmpRatio: 0.044,
     pelletClaimPenaltyPx: 85,
     thrustAccel: 145,
@@ -67,16 +67,18 @@ export const POND_CONFIG: PondConfig = {
     pelvicFinLengthRatio: 0.1,
   },
 
-  // Spatial awareness & max-2-per-zone anti-crowding rules
+  // Spatial awareness & low-bump passing (fish can cross paths smoothly)
   spatial: {
-    separationLengthFactor: 0.68,
-    crowdRadiusLengthFactor: 0.9,
+    separationLengthFactor: 0.34,
+    separationStrength: 0.16,
+    separationDepthThreshold: 0.24,
+    crowdRadiusLengthFactor: 0.58,
     maxKoiPerZone: 2,
-    crowdDeflectStrength: 0.55,
-    edgeMarginRatio: 0.12,
-    edgeTurnStrength: 0.72,
-    panelAvoidPadding: 28,
-    panelAvoidStrength: 0.45,
+    crowdDeflectStrength: 0.2,
+    edgeMarginRatio: 0.07,
+    edgeTurnStrength: 0.52,
+    panelAvoidPadding: 14,
+    panelAvoidStrength: 0.22,
     maxAttractedKoi: 2,
   },
 

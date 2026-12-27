@@ -63,16 +63,23 @@ export function integrateFishSpeed(
     (seekingFood ? movement.seekSpeedMultiplier : 1) *
     (startled ? 1.15 : 1);
 
-  const desiredSpeed =
+  const turnFloor =
+    koi.motionPhase === "turn" || Math.abs(koi.turnCurvature) > 0.08
+      ? movement.baseSpeed * calmScale * 0.58
+      : movement.baseSpeed * calmScale * 0.22;
+
+  const desiredSpeed = Math.max(
+    turnFloor,
     movement.baseSpeed *
-    calmScale *
-    koi.cruiseSpeedFactor *
-    (0.32 + 0.78 * koi.beat) *
-    hurry;
+      calmScale *
+      koi.cruiseSpeedFactor *
+      (0.42 + 0.68 * koi.beat) *
+      hurry
+  );
 
   const thrustDrive = desiredSpeed * biomechanics.waterDrag;
   const accel = thrustDrive - koi.speed * biomechanics.waterDrag;
-  koi.speed = clamp(koi.speed + accel * dt, 3, movement.maxSpeed);
+  koi.speed = clamp(koi.speed + accel * dt, 8, movement.maxSpeed);
 }
 
 /**
