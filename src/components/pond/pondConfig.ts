@@ -43,6 +43,23 @@ export const POND_CONFIG: PondConfig = {
     contactCalmFactor: 0.42,
   },
 
+  // Real-life fish biomechanics: rigid torso, kick-and-glide tail, side fins, snappy vs subtle turns
+  biomechanics: {
+    rigidTorsoRatio: 0.38,
+    tailFlexStartRatio: 0.62,
+    kickIntervalRange: { min: 2.2, max: 4.8 },
+    kickDurationRange: { min: 0.38, max: 0.72 },
+    kickEnergyBoost: 0.85,
+    swimEnergyDecay: 2.1,
+    coastTailAmplitude: 0.035,
+    burstTailAmplitude: 0.34,
+    snappyTurnThresholdRad: 0.75,
+    snappyTurnDurationSec: 0.38,
+    snappyTurnRateMultiplier: 2.1,
+    pectoralFinLengthRatio: 0.19,
+    pelvicFinLengthRatio: 0.1,
+  },
+
   // Spatial awareness & max-2-per-zone anti-crowding rules
   spatial: {
     separationLengthFactor: 0.68,

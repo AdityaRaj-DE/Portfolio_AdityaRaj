@@ -3,11 +3,17 @@ import type {
   KoiEntity,
   KoiPattern,
   KoiSegment,
+  KoiTurnStyle,
   PondCurrent,
   PondTarget,
   RectBox,
 } from "@/types/pond";
 import { POND_CONFIG, PROJECT_KOI_META } from "../pondConfig";
+import {
+  updateAnatomicalSpine,
+  updateBurstAndCoast,
+  updateTurningAndFins,
+} from "./biomechanics";
 import { clamp, lerp, normalizeAngle, randomInRange } from "./math";
 import {
   computeBoundaryAvoidance,
@@ -48,10 +54,10 @@ export function createKoiList(
   height: number
 ): KoiEntity[] {
   const ambientPatterns: KoiPattern[] = ["kohaku", "sanke", "yamabuki"];
+  const turnStyles: KoiTurnStyle[] = ["subtle-arc", "balanced", "snappy"];
   const kois: KoiEntity[] = [];
   const isMobile = width < POND_CONFIG.mobileBreakpoint;
 
-  // Spread initial positions across distinct pond zones so koi never start clustered
   const spawnZones: Array<[number, number, number]> = [
     [0.74, 0.24, 2.6],
     [0.84, 0.68, -2.3],
@@ -105,6 +111,15 @@ export function createKoiList(
       phaseEndsAt: randomInRange(POND_CONFIG.movement.glideDurationRange),
       cruiseSpeedFactor: initialSpeedFactor,
       turnRate: (Math.random() * 2 - 1) * POND_CONFIG.movement.glideDriftRateMax,
+      turnStyle: turnStyles[i % turnStyles.length],
+      swimEnergy: 0.12,
+      nextKickAt: randomInRange(POND_CONFIG.biomechanics.kickIntervalRange),
+      kickEndsAt: 0,
+      turnCurvature: 0,
+      snappyTurnUntil: 0,
+      leftFinAngle: 1.12,
+      rightFinAngle: 1.12,
+      tailAngleOffset: 0,
       happyUntil: 0,
       startleUntil: 0,
     });
@@ -131,7 +146,7 @@ export function stepKoi(
   const head = koi.segments[0];
   const startled = koi.startleUntil > nowSec;
 
-  // 1. Primary steering intent (startle > food > happy > scoped target > controlled glide/turn)
+  // 1. Primary steering intent
   let desiredAngle = koi.angle;
   let seekingFood = false;
 
@@ -159,20 +174,22 @@ export function stepKoi(
     }
   }
 
-  // 2. Spatial awareness: body-aware separation + max-2-per-zone anti-crowding
+  // 2. Spatial awareness, panel avoidance, and boundary banking
   desiredAngle = computeSpatialSeparation(koi, allKoi, desiredAngle);
-
-  // 3. Soft UI panel & link avoidance (unless actively eating a nearby pellet)
   if (!seekingFood) {
     desiredAngle = computePanelAvoidance(koi, avoidRects, desiredAngle);
   }
-
-  // 4. Natural boundary banking (never funnels into the middle)
   desiredAngle = computeBoundaryAvoidance(koi, width, height, desiredAngle);
 
-  // 5. Smooth speed & turn-rate application
+  // 3. Burst-and-coast propulsion & subtle/snappy turning + side fins
+  updateBurstAndCoast(koi, seekingFood, startled, dt, nowSec);
+  const angleDiff = normalizeAngle(desiredAngle - koi.angle);
+  updateTurningAndFins(koi, angleDiff, startled, seekingFood, dt, nowSec);
+
+  // 4. Speed responds to swimEnergy bursts and calmness
   const speedBase =
     movement.baseSpeed * (1 - calmness * movement.contactCalmFactor);
+  const burstBoost = 1 + koi.swimEnergy * 0.45;
 
   koi.targetSpeed = startled
     ? speedBase * movement.startleSpeedMultiplier
@@ -180,25 +197,14 @@ export function stepKoi(
       ? speedBase * movement.seekSpeedMultiplier
       : koi.happyUntil > nowSec
         ? speedBase * 1.4
-        : speedBase * koi.cruiseSpeedFactor;
+        : speedBase * koi.cruiseSpeedFactor * burstBoost;
 
   koi.speed = lerp(
     koi.speed,
     koi.targetSpeed,
-    Math.min(1, dt * (startled ? 6 : 2.8))
+    Math.min(1, dt * (startled ? 6.5 : 3.2))
   );
   koi.depth = lerp(koi.depth, koi.targetDepth, Math.min(1, dt * 1.5));
-
-  const maxTurn =
-    (startled
-      ? movement.startleMaxTurnRate
-      : seekingFood
-        ? movement.seekMaxTurnRate
-        : movement.wanderMaxTurnRate) * dt;
-
-  const angleDiff = normalizeAngle(desiredAngle - koi.angle);
-  const clampedTurn = clamp(angleDiff, -maxTurn, maxTurn);
-  koi.angle = normalizeAngle(koi.angle + clampedTurn);
 
   // Move head (+ water current drift if active)
   let dx = Math.cos(koi.angle) * koi.speed * dt;
@@ -212,23 +218,6 @@ export function stepKoi(
   head.y = clamp(head.y + dy, -60, height + 60);
   head.angle = koi.angle;
 
-  // 6. Spine-chain kinematics with tail undulation tied to speed & turn
-  const turnEnergy = Math.min(1.5, Math.abs(angleDiff) * 0.8);
-  koi.phase +=
-    dt * (2.6 + (koi.speed / movement.baseSpeed) * 2.4 + turnEnergy * 2.0);
-  const segLen = koi.length / (SEGMENT_COUNT - 1);
-
-  for (let s = 1; s < SEGMENT_COUNT; s++) {
-    const prev = koi.segments[s - 1];
-    const curr = koi.segments[s];
-    const segAngle = Math.atan2(prev.y - curr.y, prev.x - curr.x);
-    const tailFactor = Math.pow(s / (SEGMENT_COUNT - 1), 1.4);
-    const waveAmp = tailFactor * (0.065 + turnEnergy * 0.04);
-    const wave = Math.sin(koi.phase - s * 0.45) * waveAmp;
-    const finalAngle = segAngle + wave;
-
-    curr.x = prev.x - Math.cos(finalAngle) * segLen;
-    curr.y = prev.y - Math.sin(finalAngle) * segLen;
-    curr.angle = finalAngle;
-  }
+  // 5. 3-Zone anatomical spine rig (rigid torso + flexible tail)
+  updateAnatomicalSpine(koi, dt);
 }

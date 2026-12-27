@@ -217,16 +217,16 @@ function drawLilyPad(
 }
 
 function getBodyWidthAt(t: number, maxHalfWidth: number): number {
-  // Biological koi profile: broad snout, widest at ~33% length, tapered peduncle
+  // Biological koi profile: broad rounded head/shoulders at ~30% length, slim peduncle
   if (t < 0.08) {
-    return maxHalfWidth * (0.42 + (t / 0.08) * 0.38);
+    return maxHalfWidth * (0.45 + (t / 0.08) * 0.4);
   }
-  if (t < 0.35) {
-    const k = (t - 0.08) / 0.27;
-    return maxHalfWidth * (0.8 + Math.sin(k * Math.PI * 0.5) * 0.2);
+  if (t < 0.32) {
+    const k = (t - 0.08) / 0.24;
+    return maxHalfWidth * (0.85 + Math.sin(k * Math.PI * 0.5) * 0.15);
   }
-  const k = (t - 0.35) / 0.65;
-  return maxHalfWidth * Math.max(0.14, Math.cos(k * Math.PI * 0.46) * (1 - k * 0.22));
+  const k = (t - 0.32) / 0.68;
+  return maxHalfWidth * Math.max(0.11, Math.pow(1 - k, 1.35) * 0.92 + 0.08 * (1 - k));
 }
 
 const ASCII_DENSE = ["@", "#", "W", "M", "&", "8", "%"] as const;
@@ -299,7 +299,8 @@ function drawAsciiKoi(
 
   const segs = koi.segments;
   const head = segs[0];
-  const shoulder = segs[3];
+  const shoulder = segs[4];
+  const pelvic = segs[8];
   const tail = segs[segs.length - 1];
 
   // 1. Soft pond-floor shadow (subtle ASCII dots offset down-right)
@@ -326,51 +327,71 @@ function drawAsciiKoi(
   }
   ctx.restore();
 
-  // 2. High-detail ASCII fins & forked tail
+  // 2. High-detail ASCII side (pectoral) fins, pelvic fins & forked tail
   ctx.save();
-  ctx.globalAlpha = alpha * 0.68;
   ctx.font = `${cell + 1}px monospace`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = palette.fin;
 
-  const finSpan = koi.length * 0.15 * scale;
-  for (const side of [-1, 1]) {
-    const flutter = Math.sin(koi.phase + side * 0.5) * 0.14;
-    const finAngle = shoulder.angle + side * 1.12 + flutter;
-    for (let r = cell; r <= finSpan; r += cell) {
-      const spread = (r / finSpan) * finSpan * 0.45;
-      for (let w = -spread; w <= spread; w += cell) {
-        const fx =
-          shoulder.x +
-          Math.cos(finAngle) * r -
-          Math.sin(finAngle) * w;
-        const fy =
-          shoulder.y +
-          Math.sin(finAngle) * r +
-          Math.cos(finAngle) * w;
+  const drawAsciiFin = (
+    anchorX: number,
+    anchorY: number,
+    finAngle: number,
+    span: number,
+    side: -1 | 1
+  ) => {
+    const shoulderOffset = maxHalfWidth * 0.55;
+    const baseX = anchorX - Math.sin(shoulder.angle) * side * shoulderOffset;
+    const baseY = anchorY + Math.cos(shoulder.angle) * side * shoulderOffset;
+
+    for (let r = cell; r <= span; r += cell) {
+      const t = r / span;
+      const spread = t * span * 0.48;
+      for (let w = -spread; w <= spread * 0.7; w += cell) {
+        const fx = baseX + Math.cos(finAngle) * r - Math.sin(finAngle) * w;
+        const fy = baseY + Math.sin(finAngle) * r + Math.cos(finAngle) * w;
         const gx = Math.round(fx / cell) * cell;
         const gy = Math.round(fy / cell) * cell;
-        const ch = r > finSpan * 0.7 ? "~" : side > 0 ? "/" : "\\";
+
+        ctx.fillStyle = palette.fin;
+        ctx.globalAlpha = alpha * (0.28 * (1 - t * 0.45));
+        ctx.fillRect(gx - cell * 0.46, gy - cell * 0.46, cell * 0.92, cell * 0.92);
+
+        ctx.globalAlpha = alpha * (0.85 - t * 0.25);
+        const ch = t > 0.72 ? "~" : side > 0 ? "/" : "\\";
         ctx.fillText(ch, gx, gy);
       }
     }
-  }
+  };
 
-  // Forked ASCII tail
-  const tailLen = koi.length * 0.185 * scale;
-  const tailSweep = Math.sin(koi.phase - 1.4) * 0.24;
-  const tailAngle = tail.angle + Math.PI + tailSweep;
+  // Large pectoral (side) fins driven by independent left/right fin angles
+  const pecSpan = koi.length * POND_CONFIG.biomechanics.pectoralFinLengthRatio * scale;
+  drawAsciiFin(shoulder.x, shoulder.y, shoulder.angle - koi.leftFinAngle, pecSpan, -1);
+  drawAsciiFin(shoulder.x, shoulder.y, shoulder.angle + koi.rightFinAngle, pecSpan, 1);
+
+  // Smaller pelvic fins further back
+  const pelSpan = koi.length * POND_CONFIG.biomechanics.pelvicFinLengthRatio * scale;
+  drawAsciiFin(pelvic.x, pelvic.y, pelvic.angle - 1.25, pelSpan, -1);
+  drawAsciiFin(pelvic.x, pelvic.y, pelvic.angle + 1.25, pelSpan, 1);
+
+  // Forked ASCII tail driven by biomechanics tailAngleOffset
+  const tailLen = koi.length * 0.19 * scale;
+  const tailAngle = tail.angle + Math.PI + koi.tailAngleOffset;
   for (let r = cell; r <= tailLen; r += cell) {
     const t = r / tailLen;
-    const forkHalf = t * tailLen * 0.52;
+    const forkHalf = t * tailLen * 0.54;
     for (let w = -forkHalf; w <= forkHalf; w += cell) {
-      // Carve center V-notch in the forked tail
-      if (t > 0.45 && Math.abs(w) < (t - 0.45) * tailLen * 0.42) continue;
+      if (t > 0.42 && Math.abs(w) < (t - 0.42) * tailLen * 0.44) continue;
       const tx = tail.x + Math.cos(tailAngle) * r - Math.sin(tailAngle) * w;
       const ty = tail.y + Math.sin(tailAngle) * r + Math.cos(tailAngle) * w;
       const gx = Math.round(tx / cell) * cell;
       const gy = Math.round(ty / cell) * cell;
+
+      ctx.fillStyle = palette.fin;
+      ctx.globalAlpha = alpha * (0.26 * (1 - t * 0.4));
+      ctx.fillRect(gx - cell * 0.46, gy - cell * 0.46, cell * 0.92, cell * 0.92);
+
+      ctx.globalAlpha = alpha * (0.88 - t * 0.25);
       const ch = t > 0.75 ? "~" : Math.abs(w) > forkHalf * 0.5 ? "/" : "=";
       ctx.fillText(ch, gx, gy);
     }

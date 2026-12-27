@@ -8,6 +8,8 @@ export type KoiPattern = "kohaku" | "sanke" | "yamabuki" | "showa";
 
 export type KoiMotionPhase = "glide" | "turn";
 
+export type KoiTurnStyle = "subtle-arc" | "balanced" | "snappy";
+
 export interface NumericRange {
   min: number;
   max: number;
@@ -51,6 +53,15 @@ export interface KoiEntity {
   phaseEndsAt: number;
   cruiseSpeedFactor: number;
   turnRate: number;
+  turnStyle: KoiTurnStyle;
+  swimEnergy: number; // 0 = calm coast, 1 = active tail burst
+  nextKickAt: number;
+  kickEndsAt: number;
+  turnCurvature: number; // signed rudder bend
+  snappyTurnUntil: number;
+  leftFinAngle: number;
+  rightFinAngle: number;
+  tailAngleOffset: number;
   happyUntil: number;
   startleUntil: number;
 }
@@ -187,6 +198,22 @@ export interface KoiSpatialConfig {
   maxAttractedKoi: number;
 }
 
+export interface KoiBiomechanicsConfig {
+  rigidTorsoRatio: number;
+  tailFlexStartRatio: number;
+  kickIntervalRange: NumericRange;
+  kickDurationRange: NumericRange;
+  kickEnergyBoost: number;
+  swimEnergyDecay: number;
+  coastTailAmplitude: number;
+  burstTailAmplitude: number;
+  snappyTurnThresholdRad: number;
+  snappyTurnDurationSec: number;
+  snappyTurnRateMultiplier: number;
+  pectoralFinLengthRatio: number;
+  pelvicFinLengthRatio: number;
+}
+
 export interface PondConfig {
   desktopKoiCount: number;
   mobileKoiCount: number;
@@ -198,6 +225,7 @@ export interface PondConfig {
   startleDistancePx: number;
   size: KoiSizeConfig;
   movement: KoiMovementConfig;
+  biomechanics: KoiBiomechanicsConfig;
   spatial: KoiSpatialConfig;
   waterThemes: Record<PondWaterTheme, PondWaterPalette>;
 }
