@@ -13,10 +13,11 @@ import type {
   WaterBubble,
   WaterSpeck,
 } from "@/types/pond";
-import type { DomainId, SimulationId } from "@/types/portfolio";
+import type { SimulationId } from "@/types/portfolio";
 import { DOMAINS } from "@/content/portfolio";
 import { POND_CONFIG } from "../pondConfig";
 import { createPondObstacles, resizePondObstacles } from "./foliage";
+import { createLilyPads, resolvePadBounds } from "./lilypads";
 import { easeInOutCubic, lerp } from "./math";
 import { computeKoiLength, createKoiList, stepKoi } from "./koi";
 
@@ -39,34 +40,6 @@ export interface PondWorld {
   moodBrightness: number;
   lowDetailMode: boolean;
   slowFrameStreak: number;
-}
-
-function createPadPool(width: number, height: number): LilyPad[] {
-  // Varied sizes: 90-260px diameter (45-130px radius on desktop)
-  const specs = [
-    { id: "domain-backend", domainId: "backend" as DomainId, r: 96 },
-    { id: "domain-distributed", domainId: "distributed" as DomainId, r: 84 },
-    { id: "domain-tooling", domainId: "tooling" as DomainId, r: 90 },
-    { id: "domain-fullstack", domainId: "fullstack" as DomainId, r: 102 },
-    { id: "ambient-1", r: 122 },
-    { id: "ambient-2", r: 58 },
-    { id: "ambient-3", r: 74 },
-  ];
-
-  return specs.map((spec, idx) => ({
-    id: spec.id,
-    domainId: spec.domainId,
-    x: width * (0.14 + ((idx * 0.14) % 0.74)),
-    y: height * (0.15 + ((idx * 0.17) % 0.7)),
-    targetX: width * 0.5,
-    targetY: height * 0.5,
-    radius: spec.r,
-    targetRadius: spec.r,
-    rotation: idx * 0.9,
-    notchAngle: (idx * 1.15) % (Math.PI * 2),
-    driftPhase: idx * 1.4,
-    highlighted: false,
-  }));
 }
 
 export function createPondWorld(width: number, height: number): PondWorld {
@@ -140,7 +113,7 @@ export function createPondWorld(width: number, height: number): PondWorld {
     kois: createKoiList(koiCount, width, height, obstacles),
     pellets,
     ripples,
-    pads: createPadPool(width, height),
+    pads: createLilyPads(width, height, obstacles),
     obstacles,
     patches,
     bubbles,
@@ -335,53 +308,57 @@ function updateMoodTargets(
   const targetCalm = Math.min(1, moodCalm + snapshot.calmnessBoost * 0.35);
   world.calmness = lerp(world.calmness, targetCalm, 0.04);
 
-  const edgeAnchors: Array<[number, number]> = [
-    [0.12, 0.14],
-    [0.9, 0.16],
-    [0.09, 0.84],
-    [0.91, 0.84],
-    [0.86, 0.48],
-    [0.16, 0.48],
-    [0.58, 0.1],
-  ];
-
   const workAnchorsDesktop: Array<[number, number]> = [
-    [0.64, 0.24],
-    [0.88, 0.28],
-    [0.64, 0.72],
-    [0.88, 0.72],
-    [0.1, 0.15],
-    [0.1, 0.85],
-    [0.92, 0.9],
+    [0.58, 0.28],
+    [0.8, 0.3],
+    [0.58, 0.68],
+    [0.8, 0.68],
   ];
 
   const workAnchorsMobile: Array<[number, number]> = [
-    [0.24, 0.26],
-    [0.76, 0.26],
-    [0.24, 0.74],
-    [0.76, 0.74],
-    [0.12, 0.12],
-    [0.88, 0.14],
-    [0.88, 0.88],
+    [0.26, 0.28],
+    [0.74, 0.28],
+    [0.26, 0.72],
+    [0.74, 0.72],
   ];
 
-  const anchors =
-    mood === "work"
-      ? isMobile
-        ? workAnchorsMobile
-        : workAnchorsDesktop
-      : edgeAnchors;
+  const minDim = Math.min(width, height);
 
   for (let i = 0; i < world.pads.length; i++) {
     const pad = world.pads[i];
-    const [ax, ay] = anchors[i % anchors.length];
-    pad.targetX = ax * width;
-    pad.targetY = ay * height;
     const isActiveDomain =
       mood === "work" && pad.domainId === snapshot.activeDomain;
     pad.highlighted = isActiveDomain;
-    const baseR = (pad.domainId ? 88 : 96 - (i % 3) * 16) * 0.75;
-    pad.targetRadius = baseR * baseScale * (isActiveDomain ? 1.15 : 1);
+
+    const baseR = pad.baseRadiusRatio * minDim * baseScale;
+    pad.targetRadius = Math.max(22, baseR * (isActiveDomain ? 1.15 : 1));
+
+    let rawX = pad.homeNx * width;
+    let rawY = pad.homeNy * height;
+
+    if (mood === "work" && pad.domainId) {
+      const idx = DOMAINS.findIndex((d) => d.id === pad.domainId);
+      const anchor = (isMobile ? workAnchorsMobile : workAnchorsDesktop)[
+        Math.max(0, idx)
+      ];
+      if (anchor) {
+        rawX = anchor[0] * width;
+        rawY = anchor[1] * height;
+      }
+    }
+
+    const bounded = resolvePadBounds(
+      rawX,
+      rawY,
+      pad.targetRadius,
+      world.obstacles,
+      world.pads,
+      pad.id,
+      width,
+      height
+    );
+    pad.targetX = bounded.x;
+    pad.targetY = bounded.y;
   }
 
   for (const koi of world.kois) {
@@ -448,6 +425,18 @@ export function stepPondWorld(
     pad.x = lerp(pad.x, pad.targetX, easeFactor);
     pad.y = lerp(pad.y, pad.targetY, easeFactor);
     pad.radius = lerp(pad.radius, pad.targetRadius, easeFactor);
+    const safe = resolvePadBounds(
+      pad.x,
+      pad.y,
+      pad.radius,
+      world.obstacles,
+      world.pads,
+      pad.id,
+      world.width,
+      world.height
+    );
+    pad.x = safe.x;
+    pad.y = safe.y;
     pad.rotation += dt * 0.03;
     pad.driftPhase += dt * 0.42;
   }

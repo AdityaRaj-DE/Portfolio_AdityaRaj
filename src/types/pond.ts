@@ -126,6 +126,9 @@ export interface Ripple {
 export interface LilyPad {
   id: string;
   domainId?: DomainId;
+  homeNx: number;
+  homeNy: number;
+  baseRadiusRatio: number;
   x: number;
   y: number;
   targetX: number;
@@ -135,6 +138,7 @@ export interface LilyPad {
   rotation: number;
   notchAngle: number;
   driftPhase: number;
+  seed: number;
   highlighted: boolean;
 }
 

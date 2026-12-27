@@ -1,97 +1,12 @@
 import type {
   KoiEntity,
-  LilyPad,
   PondStateSnapshot,
 } from "@/types/pond";
 import { KOI_PALETTES, POND_CONFIG } from "../pondConfig";
 import { drawPondFoliage } from "./foliage";
+import { drawLilyPads } from "./lilypads";
 import type { PondWorld } from "./pond";
 import { drawPondWater } from "./water";
-
-function drawLilyPad(
-  ctx: CanvasRenderingContext2D,
-  pad: LilyPad,
-  nowSec: number
-) {
-  const bobScale = 1 + Math.sin(nowSec * 0.7 + pad.driftPhase) * 0.015;
-  const r = pad.radius * bobScale;
-  const drawX = pad.x + Math.sin(pad.driftPhase) * 3.5;
-  const drawY = pad.y + Math.cos(pad.driftPhase * 0.8) * 3.5;
-  const notchHalf = 0.22;
-
-  const buildPadPath = () => {
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    const startA = pad.notchAngle + notchHalf;
-    const endA = pad.notchAngle + Math.PI * 2 - notchHalf;
-    const steps = 28;
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const a = startA + (endA - startA) * t;
-      const edgeRipple = 1 + Math.sin(a * 6 + pad.driftPhase * 0.2) * 0.025;
-      ctx.lineTo(Math.cos(a) * r * edgeRipple, Math.sin(a) * r * edgeRipple);
-    }
-    ctx.closePath();
-  };
-
-  // Floor shadow
-  ctx.save();
-  ctx.translate(drawX + 12, drawY + 16);
-  ctx.rotate(pad.rotation);
-  buildPadPath();
-  ctx.fillStyle = "rgba(1, 9, 11, 0.42)";
-  ctx.fill();
-  ctx.restore();
-
-  // Pad body with pale-sage radial gradient
-  ctx.save();
-  ctx.translate(drawX, drawY);
-  ctx.rotate(pad.rotation);
-  buildPadPath();
-
-  const grad = ctx.createRadialGradient(-r * 0.15, -r * 0.15, r * 0.08, 0, 0, r);
-  if (pad.highlighted) {
-    grad.addColorStop(0, "rgba(167, 224, 178, 0.56)");
-    grad.addColorStop(0.65, "rgba(92, 168, 122, 0.42)");
-    grad.addColorStop(1, "rgba(44, 108, 76, 0.36)");
-  } else {
-    grad.addColorStop(0, "rgba(154, 206, 164, 0.42)");
-    grad.addColorStop(0.7, "rgba(82, 142, 104, 0.3)");
-    grad.addColorStop(1, "rgba(42, 88, 64, 0.24)");
-  }
-  ctx.fillStyle = grad;
-  ctx.fill();
-
-  // Rim highlight
-  ctx.lineWidth = pad.highlighted ? 1.8 : 1.1;
-  ctx.strokeStyle = pad.highlighted
-    ? "rgba(16, 185, 129, 0.78)"
-    : "rgba(196, 236, 204, 0.3)";
-  ctx.stroke();
-
-  // Soft curved radial veins
-  ctx.strokeStyle = pad.highlighted
-    ? "rgba(210, 248, 220, 0.32)"
-    : "rgba(214, 242, 220, 0.16)";
-  ctx.lineWidth = 0.9;
-  const startA = pad.notchAngle + notchHalf + 0.32;
-  for (let v = 0; v < 7; v++) {
-    const a = startA + v * 0.78;
-    const midR = r * 0.48;
-    const endR = r * 0.88;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(
-      Math.cos(a + 0.12) * midR,
-      Math.sin(a + 0.12) * midR,
-      Math.cos(a) * endR,
-      Math.sin(a) * endR
-    );
-    ctx.stroke();
-  }
-
-  ctx.restore();
-}
 
 function getBodyWidthAt(t: number, maxHalfWidth: number): number {
   // Biological koi profile: broad rounded head/shoulders at ~30% length, slim peduncle
@@ -479,19 +394,15 @@ export function renderPond(
     ctx.restore();
   }
 
+  // All koi swim UNDER lily pads (deepest-first)
   const sortedKoi = [...world.kois].sort((a, b) => b.depth - a.depth);
   for (const koi of sortedKoi) {
-    if (koi.depth > 0.35) drawAsciiKoi(ctx, koi, snapshot);
+    drawAsciiKoi(ctx, koi, snapshot);
   }
 
-  for (const pad of world.pads) {
-    drawLilyPad(ctx, pad, nowSec);
-  }
+  // High-detail ASCII lily pads float above koi and cast shadows onto water/fish
+  drawLilyPads(ctx, world.pads, nowSec);
 
-  for (const koi of sortedKoi) {
-    if (koi.depth <= 0.35) drawAsciiKoi(ctx, koi, snapshot);
-  }
-
-  // Surrounding ASCII rocks & overhanging bushes with sun shadows
+  // Surrounding ASCII rocks & overhanging bushes sit above lily pads
   drawPondFoliage(ctx, world.obstacles, nowSec);
 }
