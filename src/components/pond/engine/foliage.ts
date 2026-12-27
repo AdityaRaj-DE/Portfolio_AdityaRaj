@@ -106,6 +106,7 @@ const BUSH_RAMPS: Record<
 };
 
 const spriteCache = new Map<string, HTMLCanvasElement>();
+const shadowCache = new Map<string, HTMLCanvasElement>();
 
 function hash2D(ix: number, iy: number, seed: number): number {
   let n = Math.imul(ix, 374761393) ^ Math.imul(iy, 668265263) ^ Math.imul(seed, 1442695041);
@@ -379,26 +380,45 @@ function buildBushSprite(
   return off;
 }
 
-function getObstacleSprite(obs: PondObstacle): HTMLCanvasElement {
+function getObstacleSprite(obs: PondObstacle): {
+  sprite: HTMLCanvasElement;
+  shadow: HTMLCanvasElement;
+} {
   const qRadius = Math.max(18, Math.round(obs.radius / 4) * 4);
   const key = `${obs.kind}-${obs.variant}-${obs.seed}-${qRadius}`;
-  const cached = spriteCache.get(key);
-  if (cached) return cached;
+  let sprite = spriteCache.get(key);
+  if (!sprite) {
+    sprite =
+      obs.kind === "rock"
+        ? buildRockSprite(
+            qRadius,
+            obs.seed,
+            obs.variant as "boulder" | "slate" | "mossy"
+          )
+        : buildBushSprite(
+            qRadius,
+            obs.seed,
+            obs.variant as "canopy" | "fern" | "reed" | "moss-shrub"
+          );
+    spriteCache.set(key, sprite);
+  }
 
-  const sprite =
-    obs.kind === "rock"
-      ? buildRockSprite(
-          qRadius,
-          obs.seed,
-          obs.variant as "boulder" | "slate" | "mossy"
-        )
-      : buildBushSprite(
-          qRadius,
-          obs.seed,
-          obs.variant as "canopy" | "fern" | "reed" | "moss-shrub"
-        );
-  spriteCache.set(key, sprite);
-  return sprite;
+  let shadow = shadowCache.get(key);
+  if (!shadow) {
+    shadow = document.createElement("canvas");
+    shadow.width = sprite.width;
+    shadow.height = sprite.height;
+    const sctx = shadow.getContext("2d");
+    if (sctx) {
+      sctx.drawImage(sprite, 0, 0);
+      sctx.globalCompositeOperation = "source-in";
+      sctx.fillStyle = "#01090b";
+      sctx.fillRect(0, 0, shadow.width, shadow.height);
+    }
+    shadowCache.set(key, shadow);
+  }
+
+  return { sprite, shadow };
 }
 
 function pickRandom<T>(arr: readonly T[]): T {
@@ -587,33 +607,56 @@ export function drawPondFoliage(
           ? Math.sin(nowSec * 0.68 + obs.swayPhase) * 0.02
           : 0;
 
+      const { sprite, shadow } = getObstacleSprite(obs);
+
+      // 1. Subtle shimmering water reflection cast just below/around overhanging bushes
+      if (obs.kind === "bush") {
+        ctx.save();
+        ctx.globalAlpha = 0.16;
+        ctx.translate(
+          obs.x + swayX * 0.6 + 8,
+          obs.y + obs.radius * 0.42 + swayY * 0.6
+        );
+        ctx.scale(1.02, -0.48);
+        ctx.transform(1, 0, Math.sin(nowSec * 1.1 + obs.swayPhase) * 0.06, 1, 0, 0);
+        ctx.drawImage(sprite, -sprite.width * 0.5, -sprite.height * 0.5);
+        ctx.restore();
+      }
+
+      // 2. Shape-matched cast shadow onto water / pond floor down-right
+      const shadowOffsetX = obs.kind === "bush" ? 20 + swayX * 1.25 : 13;
+      const shadowOffsetY = obs.kind === "bush" ? 24 + swayY * 1.25 : 16;
       ctx.save();
-      const shadowOffsetX = obs.kind === "bush" ? 20 + swayX * 1.3 : 14;
-      const shadowOffsetY = obs.kind === "bush" ? 24 + swayY * 1.3 : 17;
-      const shR = obs.radius * 1.12;
-      const sg = ctx.createRadialGradient(
-        obs.x + shadowOffsetX,
-        obs.y + shadowOffsetY,
-        shR * 0.2,
-        obs.x + shadowOffsetX,
-        obs.y + shadowOffsetY,
-        shR
-      );
-      sg.addColorStop(0, "rgba(1, 9, 11, 0.54)");
-      sg.addColorStop(1, "rgba(1, 9, 11, 0)");
-      ctx.fillStyle = sg;
-      ctx.beginPath();
-      ctx.arc(
-        obs.x + shadowOffsetX,
-        obs.y + shadowOffsetY,
-        shR,
-        0,
-        Math.PI * 2
-      );
-      ctx.fill();
+      ctx.globalAlpha = obs.kind === "bush" ? 0.48 : 0.44;
+      ctx.translate(obs.x + shadowOffsetX, obs.y + shadowOffsetY);
+      if (swayRot !== 0) ctx.rotate(swayRot);
+      ctx.drawImage(shadow, -shadow.width * 0.5, -shadow.height * 0.5);
       ctx.restore();
 
-      const sprite = getObstacleSprite(obs);
+      // 3. Subtle waterline ripple lapping around rock base
+      if (obs.kind === "rock") {
+        ctx.save();
+        ctx.font = "9px monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "rgba(186, 240, 232, 0.45)";
+        const ringCount = 12;
+        for (let w = 0; w < ringCount; w++) {
+          const a = (w / ringCount) * Math.PI * 2 + nowSec * 0.12;
+          const pulse = Math.sin(nowSec * 1.4 + w * 1.7 + obs.seed);
+          if (pulse < 0.15) continue;
+          const rr = obs.radius * 0.94 + pulse * 3;
+          ctx.globalAlpha = (pulse - 0.15) * 0.48;
+          ctx.fillText(
+            w % 2 === 0 ? "~" : ":",
+            obs.x + Math.cos(a) * rr,
+            obs.y + Math.sin(a) * rr
+          );
+        }
+        ctx.restore();
+      }
+
+      // 4. High-detail ASCII rock or swaying bush sprite
       ctx.save();
       ctx.translate(obs.x + swayX, obs.y + swayY);
       if (swayRot !== 0) ctx.rotate(swayRot);

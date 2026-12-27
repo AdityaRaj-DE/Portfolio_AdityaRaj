@@ -202,7 +202,7 @@ export function drawPondWater(
       const px = c * cell + cell * 0.5;
       const waveY = Math.cos(nowSec * 0.72 + px * 0.018) * 7;
 
-      // Sunlit clearing mask + organic cluster pockets so caustics group naturally
+      // Sunlit clearing mask + organic cluster pockets + foliage shadow blocking
       const dSun = Math.hypot(px - sunX, py - sunY) / (maxDim * 0.72);
       const sunMask = Math.max(0.12, 1 - Math.pow(Math.min(1, dSun), 1.45) * 0.88);
       const clusterPocket =
@@ -211,6 +211,25 @@ export function drawPondWater(
           Math.sin(px * 0.0085 + nowSec * 0.15) *
           Math.cos(py * 0.0095 - nowSec * 0.12);
       if (clusterPocket < 0.28) continue;
+
+      // Rocks & bushes block sunlight caustics and cast shadows onto the water
+      let shadeFactor = 1;
+      for (let oi = 0; oi < world.obstacles.length; oi++) {
+        const obs = world.obstacles[oi];
+        const sx = obs.x + (obs.kind === "bush" ? 18 : 12);
+        const sy = obs.y + (obs.kind === "bush" ? 22 : 15);
+        const dObs = Math.hypot(px - obs.x, py - obs.y);
+        const dShadow = Math.hypot(px - sx, py - sy);
+        if (dObs < obs.radius * 0.95) {
+          shadeFactor = 0;
+          break;
+        }
+        if (dShadow < obs.radius * 1.18) {
+          const t = dShadow / (obs.radius * 1.18);
+          shadeFactor = Math.min(shadeFactor, 0.14 + t * 0.86);
+        }
+      }
+      if (shadeFactor <= 0.01) continue;
 
       // Sample Field A (scaled 1.3x finer with pond)
       const ax = (px + waveX) * 1.25 + driftA_x;
@@ -225,7 +244,7 @@ export function drawPondWater(
       // Interference combination: tight bright clusters morphing in place
       const interference = Math.min(1, c1 * 0.5 + c2 * 0.5 + c1 * c2 * 1.7);
       const intensity =
-        interference * sunMask * clusterPocket * world.moodBrightness;
+        interference * sunMask * clusterPocket * shadeFactor * world.moodBrightness;
 
       const h = cellHash(c, r);
 
@@ -251,7 +270,7 @@ export function drawPondWater(
         ctx.globalAlpha = intensity * 0.46;
         ctx.fillStyle = palette.speck;
         ctx.fillText(h > 0.5 ? "·" : ".", px, py);
-      } else if (h < 0.016 && sunMask > 0.42) {
+      } else if (h < 0.016 && sunMask > 0.42 && shadeFactor > 0.65) {
         // Transient in-place twinkling specular sun glints WITH paired floor shadow
         const twinkle = 0.5 + 0.5 * Math.sin(nowSec * 1.6 + h * 320);
         if (twinkle > 0.72) {
