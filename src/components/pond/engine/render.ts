@@ -229,219 +229,234 @@ function getBodyWidthAt(t: number, maxHalfWidth: number): number {
   return maxHalfWidth * Math.max(0.14, Math.cos(k * Math.PI * 0.46) * (1 - k * 0.22));
 }
 
-function buildKoiBodyPath(
-  ctx: CanvasRenderingContext2D,
+const ASCII_DENSE = ["@", "#", "W", "M", "&", "8", "%"] as const;
+const ASCII_MID = ["=", "+", "*", "o", "x", "~"] as const;
+const ASCII_LIGHT = [":", "-", ".", "/", "\\", "~"] as const;
+
+const visitedCells = new Set<number>();
+
+function sampleSpineAt(
   koi: KoiEntity,
-  scale: number,
-  offsetX = 0,
-  offsetY = 0
-) {
+  u: number
+): { x: number; y: number; angle: number } {
   const segs = koi.segments;
-  const n = segs.length;
-  const maxHalfWidth = koi.length * 0.145 * scale;
-
-  const leftPts: Array<{ x: number; y: number }> = [];
-  const rightPts: Array<{ x: number; y: number }> = [];
-
-  for (let i = 0; i < n; i++) {
-    const s = segs[i];
-    const t = i / (n - 1);
-    const w = getBodyWidthAt(t, maxHalfWidth);
-    const px = -Math.sin(s.angle);
-    const py = Math.cos(s.angle);
-    leftPts.push({ x: s.x + px * w + offsetX, y: s.y + py * w + offsetY });
-    rightPts.push({ x: s.x - px * w + offsetX, y: s.y - py * w + offsetY });
-  }
-
-  const head = segs[0];
-  const noseX = head.x + Math.cos(head.angle) * maxHalfWidth * 0.55 + offsetX;
-  const noseY = head.y + Math.sin(head.angle) * maxHalfWidth * 0.55 + offsetY;
-
-  ctx.beginPath();
-  ctx.moveTo(noseX, noseY);
-
-  // Left side (nose -> tail)
-  ctx.quadraticCurveTo(
-    leftPts[0].x,
-    leftPts[0].y,
-    (leftPts[0].x + leftPts[1].x) * 0.5,
-    (leftPts[0].y + leftPts[1].y) * 0.5
-  );
-  for (let i = 1; i < n - 1; i++) {
-    const mx = (leftPts[i].x + leftPts[i + 1].x) * 0.5;
-    const my = (leftPts[i].y + leftPts[i + 1].y) * 0.5;
-    ctx.quadraticCurveTo(leftPts[i].x, leftPts[i].y, mx, my);
-  }
-  ctx.lineTo(leftPts[n - 1].x, leftPts[n - 1].y);
-
-  // Tail peduncle cap
-  ctx.lineTo(rightPts[n - 1].x, rightPts[n - 1].y);
-
-  // Right side (tail -> nose)
-  for (let i = n - 2; i >= 1; i--) {
-    const mx = (rightPts[i].x + rightPts[i - 1].x) * 0.5;
-    const my = (rightPts[i].y + rightPts[i - 1].y) * 0.5;
-    ctx.quadraticCurveTo(rightPts[i].x, rightPts[i].y, mx, my);
-  }
-  ctx.quadraticCurveTo(rightPts[0].x, rightPts[0].y, noseX, noseY);
-  ctx.closePath();
+  const maxIdx = segs.length - 1;
+  const f = Math.max(0, Math.min(maxIdx, u * maxIdx));
+  const i0 = Math.floor(f);
+  const i1 = Math.min(maxIdx, i0 + 1);
+  const frac = f - i0;
+  const s0 = segs[i0];
+  const s1 = segs[i1];
+  return {
+    x: s0.x + (s1.x - s0.x) * frac,
+    y: s0.y + (s1.y - s0.y) * frac,
+    angle: s0.angle + (s1.angle - s0.angle) * frac,
+  };
 }
 
-function drawPainterlyKoi(
+function getPatchColor(
+  koi: KoiEntity,
+  u: number,
+  vNorm: number
+): { fill: string; glyphSet: readonly string[]; isPatch: boolean } {
+  const palette = KOI_PALETTES[koi.pattern];
+
+  // Smooth organic blotches in spine-local (u, vNorm) coordinates
+  const wave1 =
+    Math.sin(u * 10.5 + koi.id * 1.7 + vNorm * 2.1) +
+    Math.cos(u * 5.2 - vNorm * 2.6 + koi.id);
+  const wave2 =
+    Math.cos(u * 14.0 - koi.id * 2.3 + vNorm * 3.0) +
+    Math.sin(u * 7.5 + vNorm * 1.4);
+
+  const isHeadCap = u < 0.16 && Math.abs(vNorm) < 0.72;
+  const isPrimaryPatch = isHeadCap || wave1 > 0.35;
+  const isSumiPatch =
+    (koi.pattern === "sanke" || koi.pattern === "showa") &&
+    wave2 > 1.05 &&
+    u > 0.18 &&
+    u < 0.85;
+
+  if (isSumiPatch) {
+    return { fill: palette.secondaryPatch, glyphSet: ASCII_DENSE, isPatch: true };
+  }
+  if (isPrimaryPatch) {
+    return { fill: palette.primary, glyphSet: ASCII_DENSE, isPatch: true };
+  }
+  return { fill: palette.base, glyphSet: ASCII_MID, isPatch: false };
+}
+
+function drawAsciiKoi(
   ctx: CanvasRenderingContext2D,
   koi: KoiEntity,
   snapshot: PondStateSnapshot
 ) {
   const palette = KOI_PALETTES[koi.pattern];
-  const scale = 1 - koi.depth * 0.25;
-  const alpha = Math.max(0.32, 1 - koi.depth * 0.58);
+  const scale = 1 - koi.depth * 0.24;
+  const alpha = Math.max(0.34, 1 - koi.depth * 0.56);
+  const cell = koi.depth > 0.45 ? 6 : 5;
+  const maxHalfWidth = koi.length * POND_CONFIG.size.widthRatio * scale;
+
   const segs = koi.segments;
   const head = segs[0];
   const shoulder = segs[3];
   const tail = segs[segs.length - 1];
 
-  // 1. Soft pond-floor shadow offset down-right
+  // 1. Soft pond-floor shadow (subtle ASCII dots offset down-right)
   ctx.save();
-  ctx.globalAlpha = alpha * 0.34;
+  ctx.globalAlpha = alpha * 0.22;
   ctx.fillStyle = "#01090b";
-  buildKoiBodyPath(ctx, koi, scale, 12 + koi.depth * 8, 16 + koi.depth * 10);
-  ctx.fill();
+  ctx.font = `${cell + 1}px monospace`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (let i = 0; i < 24; i++) {
+    const u = i / 23;
+    const pt = sampleSpineAt(koi, u);
+    const hw = getBodyWidthAt(u, maxHalfWidth);
+    const px = -Math.sin(pt.angle);
+    const py = Math.cos(pt.angle);
+    const sx = pt.x + 11 + koi.depth * 6;
+    const sy = pt.y + 15 + koi.depth * 8;
+    const steps = Math.max(1, Math.round(hw / (cell * 1.1)));
+    for (let k = -steps; k <= steps; k++) {
+      const gx = Math.round((sx + px * k * cell) / cell) * cell;
+      const gy = Math.round((sy + py * k * cell) / cell) * cell;
+      ctx.fillText(".", gx, gy);
+    }
+  }
   ctx.restore();
 
-  // 2. Translucent pectoral fins & flowing forked tail
+  // 2. High-detail ASCII fins & forked tail
   ctx.save();
-  ctx.globalAlpha = alpha * 0.65;
+  ctx.globalAlpha = alpha * 0.68;
+  ctx.font = `${cell + 1}px monospace`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
   ctx.fillStyle = palette.fin;
 
-  const finSpan = koi.length * 0.14 * scale;
+  const finSpan = koi.length * 0.15 * scale;
   for (const side of [-1, 1]) {
-    const flutter = Math.sin(koi.phase + side * 0.5) * 0.12;
+    const flutter = Math.sin(koi.phase + side * 0.5) * 0.14;
     const finAngle = shoulder.angle + side * 1.12 + flutter;
-    ctx.beginPath();
-    ctx.ellipse(
-      shoulder.x + Math.cos(finAngle) * finSpan * 0.8,
-      shoulder.y + Math.sin(finAngle) * finSpan * 0.8,
-      finSpan,
-      finSpan * 0.44,
-      finAngle,
-      0,
-      Math.PI * 2
-    );
-    ctx.fill();
+    for (let r = cell; r <= finSpan; r += cell) {
+      const spread = (r / finSpan) * finSpan * 0.45;
+      for (let w = -spread; w <= spread; w += cell) {
+        const fx =
+          shoulder.x +
+          Math.cos(finAngle) * r -
+          Math.sin(finAngle) * w;
+        const fy =
+          shoulder.y +
+          Math.sin(finAngle) * r +
+          Math.cos(finAngle) * w;
+        const gx = Math.round(fx / cell) * cell;
+        const gy = Math.round(fy / cell) * cell;
+        const ch = r > finSpan * 0.7 ? "~" : side > 0 ? "/" : "\\";
+        ctx.fillText(ch, gx, gy);
+      }
+    }
   }
 
-  // Flowing forked tail
-  const tailLen = koi.length * 0.17 * scale;
-  const tailSweep = Math.sin(koi.phase - 1.4) * 0.22;
+  // Forked ASCII tail
+  const tailLen = koi.length * 0.185 * scale;
+  const tailSweep = Math.sin(koi.phase - 1.4) * 0.24;
   const tailAngle = tail.angle + Math.PI + tailSweep;
-  ctx.beginPath();
-  ctx.moveTo(tail.x, tail.y);
-  ctx.quadraticCurveTo(
-    tail.x + Math.cos(tailAngle - 0.32) * tailLen * 0.55,
-    tail.y + Math.sin(tailAngle - 0.32) * tailLen * 0.55,
-    tail.x + Math.cos(tailAngle - 0.48) * tailLen,
-    tail.y + Math.sin(tailAngle - 0.48) * tailLen
-  );
-  ctx.quadraticCurveTo(
-    tail.x + Math.cos(tailAngle) * tailLen * 0.42,
-    tail.y + Math.sin(tailAngle) * tailLen * 0.42,
-    tail.x + Math.cos(tailAngle + 0.48) * tailLen,
-    tail.y + Math.sin(tailAngle + 0.48) * tailLen
-  );
-  ctx.quadraticCurveTo(
-    tail.x + Math.cos(tailAngle + 0.32) * tailLen * 0.55,
-    tail.y + Math.sin(tailAngle + 0.32) * tailLen * 0.55,
-    tail.x,
-    tail.y
-  );
-  ctx.closePath();
-  ctx.fill();
+  for (let r = cell; r <= tailLen; r += cell) {
+    const t = r / tailLen;
+    const forkHalf = t * tailLen * 0.52;
+    for (let w = -forkHalf; w <= forkHalf; w += cell) {
+      // Carve center V-notch in the forked tail
+      if (t > 0.45 && Math.abs(w) < (t - 0.45) * tailLen * 0.42) continue;
+      const tx = tail.x + Math.cos(tailAngle) * r - Math.sin(tailAngle) * w;
+      const ty = tail.y + Math.sin(tailAngle) * r + Math.cos(tailAngle) * w;
+      const gx = Math.round(tx / cell) * cell;
+      const gy = Math.round(ty / cell) * cell;
+      const ch = t > 0.75 ? "~" : Math.abs(w) > forkHalf * 0.5 ? "/" : "=";
+      ctx.fillText(ch, gx, gy);
+    }
+  }
   ctx.restore();
 
-  // 3. Smooth koi body + clipped spine-anchored patches + subtle scale arcs
+  // 3. High-detail ASCII character-cell body
+  visitedCells.clear();
   ctx.save();
   ctx.globalAlpha = alpha;
-  buildKoiBodyPath(ctx, koi, scale);
-  ctx.fillStyle = palette.base;
-  ctx.fill();
+  ctx.font = `bold ${cell + 1}px monospace`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
 
-  ctx.clip();
+  const longSteps = Math.max(36, Math.round((koi.length * scale) / (cell * 0.85)));
 
-  // Spine-anchored organic patches (move naturally with the body)
-  const patchIndices = [1, 4, 7, 10];
-  for (let p = 0; p < patchIndices.length; p++) {
-    const idx = patchIndices[p];
-    const seg = segs[idx];
-    if (!seg) continue;
-    const pr = koi.length * (0.085 + (p % 2) * 0.03) * scale;
-    const lateral = ((p % 2 === 0 ? 1 : -1) * pr * 0.25);
-    const px = seg.x - Math.sin(seg.angle) * lateral;
-    const py = seg.y + Math.cos(seg.angle) * lateral;
+  for (let i = 0; i <= longSteps; i++) {
+    const u = i / longSteps;
+    const pt = sampleSpineAt(koi, u);
+    const hw = getBodyWidthAt(u, maxHalfWidth);
+    const px = -Math.sin(pt.angle);
+    const py = Math.cos(pt.angle);
+    const latSteps = Math.max(1, Math.ceil(hw / (cell * 0.85)));
 
-    ctx.fillStyle =
-      p === 2 && (koi.pattern === "sanke" || koi.pattern === "showa")
-        ? palette.secondaryPatch
-        : palette.primary;
+    for (let j = -latSteps; j <= latSteps; j++) {
+      const dist = j * cell * 0.85;
+      if (Math.abs(dist) > hw) continue;
 
-    ctx.beginPath();
-    ctx.ellipse(px, py, pr * 1.25, pr * 0.85, seg.angle + p * 0.4, 0, Math.PI * 2);
-    ctx.fill();
+      const gx = Math.round((pt.x + px * dist) / cell) * cell;
+      const gy = Math.round((pt.y + py * dist) / cell) * cell;
+      const key = (gx + 1024) * 8192 + (gy + 1024);
+      if (visitedCells.has(key)) continue;
+      visitedCells.add(key);
+
+      const vNorm = hw > 0 ? dist / hw : 0;
+      const edgeFactor = Math.abs(vNorm);
+      const { fill, glyphSet, isPatch } = getPatchColor(koi, u, vNorm);
+
+      // Subtle tinted cell backing so patches & silhouette read vividly over deep teal
+      ctx.fillStyle = fill;
+      ctx.globalAlpha = alpha * (edgeFactor > 0.82 ? 0.16 : 0.28);
+      ctx.fillRect(gx - cell * 0.48, gy - cell * 0.48, cell * 0.96, cell * 0.96);
+
+      // Choose ASCII character by dorsal density vs edge lightness
+      let char: string;
+      if (edgeFactor > 0.82) {
+        char = ASCII_LIGHT[(i + Math.abs(j)) % ASCII_LIGHT.length];
+      } else if (edgeFactor < 0.25 && u > 0.15 && u < 0.82) {
+        char = ASCII_DENSE[(i + Math.abs(j) + koi.id) % ASCII_DENSE.length];
+      } else {
+        const pool = isPatch ? glyphSet : ASCII_MID;
+        char = pool[(i * 3 + Math.abs(j) + koi.id) % pool.length];
+      }
+
+      ctx.globalAlpha = alpha * (edgeFactor > 0.85 ? 0.72 : 0.96);
+      ctx.fillStyle = fill;
+      ctx.fillText(char, gx, gy);
+    }
   }
 
-  // Subtle hybrid scale arcs / glyph hints inside clipped body
-  ctx.strokeStyle = "rgba(8, 20, 22, 0.14)";
-  ctx.lineWidth = 0.8;
-  for (let s = 2; s < segs.length - 3; s += 2) {
-    const seg = segs[s];
-    const sr = koi.length * 0.055 * scale;
-    ctx.beginPath();
-    ctx.arc(seg.x, seg.y, sr, seg.angle - 0.8, seg.angle + 0.8);
-    ctx.stroke();
-  }
-
-  // Subtle dorsal fin ridge
-  ctx.strokeStyle = "rgba(255, 250, 240, 0.35)";
-  ctx.lineWidth = 2.2 * scale;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(segs[4].x, segs[4].y);
-  for (let s = 5; s <= 9; s++) {
-    ctx.lineTo(segs[s].x, segs[s].y);
-  }
-  ctx.stroke();
-
-  // Depth teal tint overlay for deeper koi
-  if (koi.depth > 0.25) {
-    ctx.fillStyle = `rgba(6, 36, 40, ${(koi.depth - 0.25) * 0.55})`;
-    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-  }
-
-  ctx.restore();
-
-  // 4. Head detail: gill curve & eyes with highlight
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  const eyeOffset = koi.length * 0.058 * scale;
-  const eyeForward = koi.length * 0.012 * scale;
+  // 4. Crisp eyes with specular highlight
+  const eyeOffset = koi.length * 0.056 * scale;
+  const eyeForward = koi.length * 0.014 * scale;
   const perpX = -Math.sin(head.angle);
   const perpY = Math.cos(head.angle);
 
   for (const side of [-1, 1]) {
-    const ex = head.x + Math.cos(head.angle) * eyeForward + perpX * side * eyeOffset;
-    const ey = head.y + Math.sin(head.angle) * eyeForward + perpY * side * eyeOffset;
+    const ex =
+      Math.round(
+        (head.x + Math.cos(head.angle) * eyeForward + perpX * side * eyeOffset) /
+          cell
+      ) * cell;
+    const ey =
+      Math.round(
+        (head.y + Math.sin(head.angle) * eyeForward + perpY * side * eyeOffset) /
+          cell
+      ) * cell;
 
+    ctx.globalAlpha = alpha;
     ctx.fillStyle = palette.eye;
-    ctx.beginPath();
-    ctx.arc(ex, ey, 2.7 * scale, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
-    ctx.beginPath();
-    ctx.arc(ex - 0.7, ey - 0.7, 0.9 * scale, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillRect(ex - cell * 0.45, ey - cell * 0.45, cell * 0.9, cell * 0.9);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText("o", ex, ey);
   }
 
-  // Subtle mono tag on active project koi in Projects mood
+  // 5. Subtle mono tag on active project koi in Projects mood
   if (
     snapshot.mood === "projects" &&
     koi.tag &&
@@ -504,7 +519,7 @@ export function renderPond(
 
   const sortedKoi = [...world.kois].sort((a, b) => b.depth - a.depth);
   for (const koi of sortedKoi) {
-    if (koi.depth > 0.35) drawPainterlyKoi(ctx, koi, snapshot);
+    if (koi.depth > 0.35) drawAsciiKoi(ctx, koi, snapshot);
   }
 
   for (const pad of world.pads) {
@@ -512,6 +527,6 @@ export function renderPond(
   }
 
   for (const koi of sortedKoi) {
-    if (koi.depth <= 0.35) drawPainterlyKoi(ctx, koi, snapshot);
+    if (koi.depth <= 0.35) drawAsciiKoi(ctx, koi, snapshot);
   }
 }

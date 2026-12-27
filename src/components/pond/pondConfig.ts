@@ -2,21 +2,60 @@ import type { KoiPattern, PondConfig } from "@/types/pond";
 import type { SimulationId } from "@/types/portfolio";
 
 /**
- * Single configuration file to tune koi count, size, colours, speeds, and water themes.
+ * Single configuration file to tune koi count, size ranges, movement randomness ranges,
+ * spatial awareness / anti-crowding limits, colours, and water themes.
  */
 export const POND_CONFIG: PondConfig = {
   desktopKoiCount: 5,
   mobileKoiCount: 4,
   mobileBreakpoint: 768,
-  koiLengthMin: 220,
-  koiLengthMax: 330,
   maxRipples: 28,
   maxPellets: 40,
   pelletLifetimeSec: 8,
+  foodSeekRadiusPx: 380,
   startleDistancePx: 120,
-  baseSpeed: 42,
-  seekSpeedMultiplier: 1.75,
-  contactSpeedMultiplier: 0.56,
+
+  // Koi size & individual variation ranges
+  size: {
+    desktopViewportRatio: 0.32,
+    desktopLengthRange: { min: 210, max: 320 },
+    mobileViewportRatio: 0.4,
+    mobileLengthRange: { min: 150, max: 205 },
+    individualScaleRange: { min: 0.86, max: 1.12 },
+    widthRatio: 0.148,
+  },
+
+  // Controlled random glide + turn movement ranges
+  movement: {
+    baseSpeed: 42,
+    glideDurationRange: { min: 2.6, max: 5.4 },
+    turnDurationRange: { min: 0.9, max: 1.9 },
+    glideSpeedRange: { min: 0.84, max: 1.24 },
+    turnSpeedRange: { min: 0.72, max: 0.94 },
+    glideDriftRateMax: 0.08,
+    turnRateRange: { min: 0.22, max: 0.56 },
+    wanderMaxTurnRate: 0.68,
+    seekSpeedMultiplier: 1.72,
+    seekMaxTurnRate: 2.85,
+    startleSpeedMultiplier: 2.2,
+    startleMaxTurnRate: 3.6,
+    startleDurationSec: 1.8,
+    contactCalmFactor: 0.42,
+  },
+
+  // Spatial awareness & max-2-per-zone anti-crowding rules
+  spatial: {
+    separationLengthFactor: 0.68,
+    crowdRadiusLengthFactor: 0.9,
+    maxKoiPerZone: 2,
+    crowdDeflectStrength: 0.55,
+    edgeMarginRatio: 0.12,
+    edgeTurnStrength: 0.72,
+    panelAvoidPadding: 28,
+    panelAvoidStrength: 0.45,
+    maxAttractedKoi: 2,
+  },
+
   waterThemes: {
     1: {
       edge: "#031215",

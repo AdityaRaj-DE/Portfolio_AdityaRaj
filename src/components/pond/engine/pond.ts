@@ -15,6 +15,7 @@ import type {
 import type { DomainId, SimulationId } from "@/types/portfolio";
 import { DOMAINS } from "@/content/portfolio";
 import { POND_CONFIG } from "../pondConfig";
+import { easeInOutCubic, lerp } from "./math";
 import { computeKoiLength, createKoiList, stepKoi } from "./koi";
 
 export interface PondWorld {
@@ -35,14 +36,6 @@ export interface PondWorld {
   moodBrightness: number;
   lowDetailMode: boolean;
   slowFrameStreak: number;
-}
-
-function easeInOutCubic(t: number): number {
-  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-}
-
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
 }
 
 function createPadPool(width: number, height: number): LilyPad[] {
@@ -166,10 +159,9 @@ export function resizePondWorld(
   world.height = height;
   world.isMobile = width < POND_CONFIG.mobileBreakpoint;
 
-  const newLength = computeKoiLength(width, height);
   for (let i = 0; i < world.kois.length; i++) {
     const koi = world.kois[i];
-    koi.length = newLength * (0.9 + (i % 3) * 0.08);
+    koi.length = computeKoiLength(width, height, koi.sizeFactor);
     for (const seg of koi.segments) {
       seg.x = Math.max(20, Math.min(width - 20, seg.x * sx));
       seg.y = Math.max(20, Math.min(height - 20, seg.y * sy));
@@ -243,8 +235,9 @@ export function handleWaterClick(
     const head = koi.segments[0];
     const dist = Math.hypot(head.x - x, head.y - y);
     if (dist <= POND_CONFIG.startleDistancePx) {
-      koi.startleUntil = nowSec + 1.8;
-      koi.wanderAngle = Math.atan2(head.y - y, head.x - x);
+      koi.startleUntil = nowSec + POND_CONFIG.movement.startleDurationSec;
+      koi.angle = Math.atan2(head.y - y, head.x - x);
+      koi.turnRate = 0;
       spawnRipple(world, head.x, head.y, 1.1, "water");
       return false; // startled, not a feed
     }

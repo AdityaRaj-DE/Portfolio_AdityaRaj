@@ -6,6 +6,13 @@ export type PondWaterTheme = 1 | 2 | 3;
 
 export type KoiPattern = "kohaku" | "sanke" | "yamabuki" | "showa";
 
+export type KoiMotionPhase = "glide" | "turn";
+
+export interface NumericRange {
+  min: number;
+  max: number;
+}
+
 export interface Vec2 {
   x: number;
   y: number;
@@ -38,8 +45,12 @@ export interface KoiEntity {
   depth: number; // 0 = shallow (bright), 1 = deep (dim/teal)
   targetDepth: number;
   length: number;
+  sizeFactor: number;
   phase: number;
-  wanderAngle: number;
+  motionPhase: KoiMotionPhase;
+  phaseEndsAt: number;
+  cruiseSpeedFactor: number;
+  turnRate: number;
   happyUntil: number;
   startleUntil: number;
 }
@@ -138,18 +149,55 @@ export interface PondWaterPalette {
   speck: string;
 }
 
+export interface KoiSizeConfig {
+  desktopViewportRatio: number;
+  desktopLengthRange: NumericRange;
+  mobileViewportRatio: number;
+  mobileLengthRange: NumericRange;
+  individualScaleRange: NumericRange;
+  widthRatio: number;
+}
+
+export interface KoiMovementConfig {
+  baseSpeed: number;
+  glideDurationRange: NumericRange;
+  turnDurationRange: NumericRange;
+  glideSpeedRange: NumericRange;
+  turnSpeedRange: NumericRange;
+  glideDriftRateMax: number;
+  turnRateRange: NumericRange;
+  wanderMaxTurnRate: number;
+  seekSpeedMultiplier: number;
+  seekMaxTurnRate: number;
+  startleSpeedMultiplier: number;
+  startleMaxTurnRate: number;
+  startleDurationSec: number;
+  contactCalmFactor: number;
+}
+
+export interface KoiSpatialConfig {
+  separationLengthFactor: number;
+  crowdRadiusLengthFactor: number;
+  maxKoiPerZone: number;
+  crowdDeflectStrength: number;
+  edgeMarginRatio: number;
+  edgeTurnStrength: number;
+  panelAvoidPadding: number;
+  panelAvoidStrength: number;
+  maxAttractedKoi: number;
+}
+
 export interface PondConfig {
   desktopKoiCount: number;
   mobileKoiCount: number;
   mobileBreakpoint: number;
-  koiLengthMin: number;
-  koiLengthMax: number;
   maxRipples: number;
   maxPellets: number;
   pelletLifetimeSec: number;
+  foodSeekRadiusPx: number;
   startleDistancePx: number;
-  baseSpeed: number;
-  seekSpeedMultiplier: number;
-  contactSpeedMultiplier: number;
+  size: KoiSizeConfig;
+  movement: KoiMovementConfig;
+  spatial: KoiSpatialConfig;
   waterThemes: Record<PondWaterTheme, PondWaterPalette>;
 }

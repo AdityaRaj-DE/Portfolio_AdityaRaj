@@ -8,28 +8,38 @@ import type {
   RectBox,
 } from "@/types/pond";
 import { POND_CONFIG, PROJECT_KOI_META } from "../pondConfig";
+import { clamp, lerp, normalizeAngle, randomInRange } from "./math";
+import {
+  computeBoundaryAvoidance,
+  computePanelAvoidance,
+  computeScopedTargetAngle,
+  computeSpatialSeparation,
+  findNearestPellet,
+  updateKoiMotionPhase,
+} from "./steering";
 
 const SEGMENT_COUNT = 16;
 
-function normalizeAngle(a: number): number {
-  while (a > Math.PI) a -= Math.PI * 2;
-  while (a < -Math.PI) a += Math.PI * 2;
-  return a;
-}
+export function computeKoiLength(
+  width: number,
+  height: number,
+  sizeFactor = 1
+): number {
+  const { size, mobileBreakpoint } = POND_CONFIG;
+  const isMobile = width < mobileBreakpoint;
+  const base = isMobile
+    ? clamp(
+        Math.min(width, height) * size.mobileViewportRatio,
+        size.mobileLengthRange.min,
+        size.mobileLengthRange.max
+      )
+    : clamp(
+        Math.min(width, height) * size.desktopViewportRatio,
+        size.desktopLengthRange.min,
+        size.desktopLengthRange.max
+      );
 
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
-
-export function computeKoiLength(width: number, height: number): number {
-  const isMobile = width < POND_CONFIG.mobileBreakpoint;
-  if (isMobile) {
-    return Math.max(155, Math.min(205, Math.min(width, height) * 0.42));
-  }
-  return Math.max(
-    POND_CONFIG.koiLengthMin,
-    Math.min(POND_CONFIG.koiLengthMax, Math.min(width, height) * 0.34)
-  );
+  return base * sizeFactor;
 }
 
 export function createKoiList(
@@ -39,16 +49,15 @@ export function createKoiList(
 ): KoiEntity[] {
   const ambientPatterns: KoiPattern[] = ["kohaku", "sanke", "yamabuki"];
   const kois: KoiEntity[] = [];
-  const baseLength = computeKoiLength(width, height);
   const isMobile = width < POND_CONFIG.mobileBreakpoint;
 
-  // Bias initial spawn toward open-water right & center zones
-  const spawnPositions: Array<[number, number, number]> = [
-    [0.68, 0.32, 2.5],
-    [0.78, 0.62, -2.2],
-    [0.54, 0.74, -0.7],
-    [0.82, 0.24, 2.9],
-    [0.46, 0.22, 0.4],
+  // Spread initial positions across distinct pond zones so koi never start clustered
+  const spawnZones: Array<[number, number, number]> = [
+    [0.74, 0.24, 2.6],
+    [0.84, 0.68, -2.3],
+    [0.54, 0.78, -0.5],
+    [0.32, 0.24, 0.45],
+    [0.58, 0.44, 1.9],
   ];
 
   for (let i = 0; i < count; i++) {
@@ -57,10 +66,12 @@ export function createKoiList(
       ? meta.pattern
       : ambientPatterns[i % ambientPatterns.length];
 
-    const [sx, sy, sa] = spawnPositions[i % spawnPositions.length];
-    const startX = width * (isMobile ? 0.25 + (i * 0.16) % 0.55 : sx);
-    const startY = height * (isMobile ? 0.22 + (i * 0.18) % 0.58 : sy);
-    const length = baseLength * (0.9 + (i % 3) * 0.08);
+    const [sx, sy, sa] = spawnZones[i % spawnZones.length];
+    const startX = width * (isMobile ? 0.22 + ((i * 0.18) % 0.6) : sx);
+    const startY = height * (isMobile ? 0.2 + ((i * 0.2) % 0.62) : sy);
+
+    const sizeFactor = randomInRange(POND_CONFIG.size.individualScaleRange);
+    const length = computeKoiLength(width, height, sizeFactor);
     const segLen = length / (SEGMENT_COUNT - 1);
 
     const segments: KoiSegment[] = [];
@@ -72,22 +83,28 @@ export function createKoiList(
       });
     }
 
+    const initialSpeedFactor = randomInRange(POND_CONFIG.movement.glideSpeedRange);
+
     kois.push({
       id: i,
       tag: meta?.tag,
       projectId: meta?.projectId,
       pattern,
       segments,
-      vx: Math.cos(sa) * POND_CONFIG.baseSpeed,
-      vy: Math.sin(sa) * POND_CONFIG.baseSpeed,
+      vx: Math.cos(sa) * POND_CONFIG.movement.baseSpeed * initialSpeedFactor,
+      vy: Math.sin(sa) * POND_CONFIG.movement.baseSpeed * initialSpeedFactor,
       angle: sa,
-      speed: POND_CONFIG.baseSpeed,
-      targetSpeed: POND_CONFIG.baseSpeed,
+      speed: POND_CONFIG.movement.baseSpeed * initialSpeedFactor,
+      targetSpeed: POND_CONFIG.movement.baseSpeed * initialSpeedFactor,
       depth: 0.08 + (i % 3) * 0.18,
       targetDepth: 0.08 + (i % 3) * 0.18,
       length,
+      sizeFactor,
       phase: i * 1.9,
-      wanderAngle: sa,
+      motionPhase: "glide",
+      phaseEndsAt: randomInRange(POND_CONFIG.movement.glideDurationRange),
+      cruiseSpeedFactor: initialSpeedFactor,
+      turnRate: (Math.random() * 2 - 1) * POND_CONFIG.movement.glideDriftRateMax,
       happyUntil: 0,
       startleUntil: 0,
     });
@@ -110,129 +127,77 @@ export function stepKoi(
   calmness: number,
   onEatPellet: (pellet: FoodPellet) => void
 ) {
+  const { movement } = POND_CONFIG;
   const head = koi.segments[0];
-  let desiredAngle = koi.angle;
-  let seekingFood = false;
   const startled = koi.startleUntil > nowSec;
 
-  // 1. Food seeking (nearest 2-3 koi react within ~300ms)
-  let nearestPellet: FoodPellet | null = null;
-  let nearestDist = 380;
-
-  if (!startled) {
-    for (let i = 0; i < pellets.length; i++) {
-      const p = pellets[i];
-      if (!p.active) continue;
-      const d = Math.hypot(p.x - head.x, p.y - head.y);
-      if (d < nearestDist) {
-        nearestDist = d;
-        nearestPellet = p;
-      }
-    }
-  }
+  // 1. Primary steering intent (startle > food > happy > scoped target > controlled glide/turn)
+  let desiredAngle = koi.angle;
+  let seekingFood = false;
 
   if (startled) {
-    desiredAngle = koi.wanderAngle;
-  } else if (nearestPellet) {
-    seekingFood = true;
-    desiredAngle = Math.atan2(
-      nearestPellet.y - head.y,
-      nearestPellet.x - head.x
-    );
-    if (nearestDist < 22) {
-      onEatPellet(nearestPellet);
-    }
-  } else if (koi.happyUntil > nowSec) {
-    desiredAngle = koi.angle + 1.85 * dt;
-  } else if (
-    target &&
-    target.expiresAt > nowSec &&
-    (target.koiId === undefined || target.koiId === koi.id)
-  ) {
-    const dx = target.x - head.x;
-    const dy = target.y - head.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist > 95) {
-      desiredAngle = Math.atan2(dy, dx);
-    } else {
-      desiredAngle = Math.atan2(dy, dx) + Math.PI * 0.48;
-    }
+    desiredAngle = koi.angle + koi.turnRate * dt;
   } else {
-    koi.wanderAngle += Math.sin(nowSec * 0.75 + koi.id * 2.3) * 0.7 * dt;
-    desiredAngle = koi.wanderAngle;
-  }
-
-  // 2. Soft separation from other koi
-  let sepX = 0;
-  let sepY = 0;
-  for (let i = 0; i < allKoi.length; i++) {
-    const other = allKoi[i];
-    if (other.id === koi.id) continue;
-    const oh = other.segments[0];
-    const dx = head.x - oh.x;
-    const dy = head.y - oh.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist > 0.01 && dist < 96) {
-      const push = (96 - dist) / 96;
-      sepX += (dx / dist) * push;
-      sepY += (dy / dist) * push;
-    }
-  }
-  if (sepX !== 0 || sepY !== 0) {
-    const sepAngle = Math.atan2(sepY, sepX);
-    desiredAngle += normalizeAngle(sepAngle - desiredAngle) * 0.35;
-  }
-
-  // 3. Soft avoidance of interactive panels / nav / links (unless seeking food directly)
-  if (!seekingFood && avoidRects.length > 0) {
-    const pad = 26;
-    for (let i = 0; i < avoidRects.length; i++) {
-      const r = avoidRects[i];
-      if (
-        head.x > r.left - pad &&
-        head.x < r.right + pad &&
-        head.y > r.top - pad &&
-        head.y < r.bottom + pad
-      ) {
-        const cx = (r.left + r.right) * 0.5;
-        const cy = (r.top + r.bottom) * 0.5;
-        const away = Math.atan2(head.y - cy, head.x - cx);
-        desiredAngle += normalizeAngle(away - desiredAngle) * 0.45;
+    const foodMatch = findNearestPellet(koi, pellets);
+    if (foodMatch) {
+      seekingFood = true;
+      desiredAngle = Math.atan2(
+        foodMatch.pellet.y - head.y,
+        foodMatch.pellet.x - head.x
+      );
+      if (foodMatch.dist < 22) {
+        onEatPellet(foodMatch.pellet);
       }
+    } else if (koi.happyUntil > nowSec) {
+      desiredAngle = koi.angle + 1.85 * dt;
+    } else {
+      const targetAngle = computeScopedTargetAngle(koi, allKoi, target, nowSec);
+      desiredAngle =
+        targetAngle !== null
+          ? targetAngle
+          : updateKoiMotionPhase(koi, nowSec, dt);
     }
   }
 
-  // 4. Smooth edge avoidance
-  const margin = Math.min(width, height) * 0.12;
-  if (
-    head.x < margin ||
-    head.x > width - margin ||
-    head.y < margin ||
-    head.y > height - margin
-  ) {
-    const centerAngle = Math.atan2(
-      height * 0.5 - head.y,
-      width * 0.55 - head.x
-    );
-    desiredAngle += normalizeAngle(centerAngle - desiredAngle) * 0.65;
+  // 2. Spatial awareness: body-aware separation + max-2-per-zone anti-crowding
+  desiredAngle = computeSpatialSeparation(koi, allKoi, desiredAngle);
+
+  // 3. Soft UI panel & link avoidance (unless actively eating a nearby pellet)
+  if (!seekingFood) {
+    desiredAngle = computePanelAvoidance(koi, avoidRects, desiredAngle);
   }
 
-  // 5. Speed & gradual turn
-  const speedBase = POND_CONFIG.baseSpeed * (1 - calmness * 0.42);
+  // 4. Natural boundary banking (never funnels into the middle)
+  desiredAngle = computeBoundaryAvoidance(koi, width, height, desiredAngle);
+
+  // 5. Smooth speed & turn-rate application
+  const speedBase =
+    movement.baseSpeed * (1 - calmness * movement.contactCalmFactor);
+
   koi.targetSpeed = startled
-    ? speedBase * 2.25
+    ? speedBase * movement.startleSpeedMultiplier
     : seekingFood
-      ? speedBase * POND_CONFIG.seekSpeedMultiplier
+      ? speedBase * movement.seekSpeedMultiplier
       : koi.happyUntil > nowSec
         ? speedBase * 1.4
-        : speedBase;
+        : speedBase * koi.cruiseSpeedFactor;
 
-  koi.speed = lerp(koi.speed, koi.targetSpeed, Math.min(1, dt * (startled ? 6 : 3.2)));
+  koi.speed = lerp(
+    koi.speed,
+    koi.targetSpeed,
+    Math.min(1, dt * (startled ? 6 : 2.8))
+  );
   koi.depth = lerp(koi.depth, koi.targetDepth, Math.min(1, dt * 1.5));
 
+  const maxTurn =
+    (startled
+      ? movement.startleMaxTurnRate
+      : seekingFood
+        ? movement.seekMaxTurnRate
+        : movement.wanderMaxTurnRate) * dt;
+
   const angleDiff = normalizeAngle(desiredAngle - koi.angle);
-  const maxTurn = (startled ? 3.8 : seekingFood ? 2.9 : 1.45) * dt;
-  const clampedTurn = Math.max(-maxTurn, Math.min(maxTurn, angleDiff));
+  const clampedTurn = clamp(angleDiff, -maxTurn, maxTurn);
   koi.angle = normalizeAngle(koi.angle + clampedTurn);
 
   // Move head (+ water current drift if active)
@@ -243,14 +208,14 @@ export function stepKoi(
     dy += current.vy * dt;
   }
 
-  head.x = Math.max(-60, Math.min(width + 60, head.x + dx));
-  head.y = Math.max(-60, Math.min(height + 60, head.y + dy));
+  head.x = clamp(head.x + dx, -60, width + 60);
+  head.y = clamp(head.y + dy, -60, height + 60);
   head.angle = koi.angle;
 
-  // 6. Smooth spine chain with tail sweep proportional to speed & turn
+  // 6. Spine-chain kinematics with tail undulation tied to speed & turn
   const turnEnergy = Math.min(1.5, Math.abs(angleDiff) * 0.8);
   koi.phase +=
-    dt * (2.6 + (koi.speed / POND_CONFIG.baseSpeed) * 2.4 + turnEnergy * 2.0);
+    dt * (2.6 + (koi.speed / movement.baseSpeed) * 2.4 + turnEnergy * 2.0);
   const segLen = koi.length / (SEGMENT_COUNT - 1);
 
   for (let s = 1; s < SEGMENT_COUNT; s++) {
