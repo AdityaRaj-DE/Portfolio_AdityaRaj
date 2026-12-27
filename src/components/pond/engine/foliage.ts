@@ -5,17 +5,150 @@ import type {
 } from "@/types/pond";
 import {
   FOLIAGE_GEN_CONFIG,
-  FOLIAGE_PALETTES,
   POND_CONFIG,
 } from "../pondConfig";
-import { clamp, randomInRange } from "./math";
+import { clamp, lerp, randomInRange } from "./math";
 
 const ROCK_GLYPHS = ["@", "#", "%", "=", "+", "*", ":", "."] as const;
 const SLATE_GLYPHS = ["=", "-", "_", "#", ":", ".", "+", "="] as const;
 const BUSH_GLYPHS = ["&", "*", "o", "#", "%", "+", ":", "."] as const;
 const REED_GLYPHS = ["|", "/", "\\", ";", ":", "*", "'", "."] as const;
 
+const ROCK_VARIANTS: Array<
+  Extract<PondObstacleVariant, "boulder" | "slate" | "mossy">
+> = ["boulder", "slate", "mossy"];
+const BUSH_VARIANTS: Array<
+  Extract<PondObstacleVariant, "canopy" | "fern" | "reed" | "moss-shrub">
+> = ["canopy", "fern", "reed", "moss-shrub"];
+
+type RGB = [number, number, number];
+
+const ROCK_RAMPS: Record<
+  Extract<PondObstacleVariant, "boulder" | "slate" | "mossy">,
+  RGB[]
+> = {
+  boulder: [
+    [28, 36, 34],   // deep crevice shadow
+    [48, 58, 52],   // shaded stone
+    [82, 90, 80],   // cool mid slate
+    [122, 124, 108],// weathered grey-tan
+    [164, 154, 128],// warm sandstone
+    [206, 194, 164],// sunlit crest
+    [235, 226, 198],// bright rim highlight
+  ],
+  slate: [
+    [22, 32, 36],
+    [38, 52, 58],
+    [62, 80, 86],
+    [94, 114, 118],
+    [132, 150, 154],
+    [172, 188, 190],
+    [208, 220, 222],
+  ],
+  mossy: [
+    [24, 36, 30],
+    [42, 62, 46],
+    [68, 96, 62],
+    [102, 132, 78],
+    [138, 166, 98],
+    [178, 196, 128],
+    [214, 222, 164],
+  ],
+};
+
+const MOSS_ACCENT_RAMP: RGB[] = [
+  [38, 68, 42],
+  [64, 108, 56],
+  [104, 146, 68],
+  [146, 178, 86],
+];
+
+const BUSH_RAMPS: Record<
+  Extract<PondObstacleVariant, "canopy" | "fern" | "reed" | "moss-shrub">,
+  RGB[]
+> = {
+  canopy: [
+    [16, 40, 24],   // deep pine under-canopy
+    [28, 68, 38],   // shadowed leaf
+    [46, 102, 52],  // mid forest green
+    [72, 136, 62],  // vibrant leaf
+    [112, 168, 76], // sunlit olive-sage
+    [154, 204, 96], // bright lime tip
+    [194, 232, 132],// sunlit highlight
+  ],
+  fern: [
+    [18, 44, 26],
+    [32, 76, 42],
+    [54, 114, 56],
+    [84, 150, 68],
+    [124, 184, 84],
+    [168, 216, 108],
+    [206, 240, 146],
+  ],
+  reed: [
+    [22, 44, 24],
+    [40, 74, 38],
+    [66, 108, 52],
+    [98, 140, 66],
+    [138, 172, 82],
+    [176, 200, 108],
+    [212, 224, 144],
+  ],
+  "moss-shrub": [
+    [14, 36, 26],
+    [26, 62, 42],
+    [42, 94, 58],
+    [66, 128, 74],
+    [100, 162, 92],
+    [142, 194, 118],
+    [182, 222, 152],
+  ],
+};
+
 const spriteCache = new Map<string, HTMLCanvasElement>();
+
+function hash2D(ix: number, iy: number, seed: number): number {
+  let n = Math.imul(ix, 374761393) ^ Math.imul(iy, 668265263) ^ Math.imul(seed, 1442695041);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+}
+
+function valueNoise2D(x: number, y: number, seed: number): number {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uy = fy * fy * (3 - 2 * fy);
+
+  const a = hash2D(ix, iy, seed);
+  const b = hash2D(ix + 1, iy, seed);
+  const c = hash2D(ix, iy + 1, seed);
+  const d = hash2D(ix + 1, iy + 1, seed);
+
+  return lerp(lerp(a, b, ux), lerp(c, d, ux), uy);
+}
+
+/** Smooth 3-octave organic noise in [0, 1] — eliminates grid/checkerboard artifacts */
+function fbm2D(x: number, y: number, seed: number): number {
+  return (
+    valueNoise2D(x, y, seed) * 0.58 +
+    valueNoise2D(x * 2.1, y * 2.1, seed + 19) * 0.28 +
+    valueNoise2D(x * 4.3, y * 4.3, seed + 47) * 0.14
+  );
+}
+
+function sampleRamp(ramp: RGB[], t: number): string {
+  const clamped = clamp(t, 0, 1);
+  const scaled = clamped * (ramp.length - 1);
+  const i0 = Math.floor(scaled);
+  const i1 = Math.min(ramp.length - 1, i0 + 1);
+  const frac = scaled - i0;
+  const r = Math.round(lerp(ramp[i0][0], ramp[i1][0], frac));
+  const g = Math.round(lerp(ramp[i0][1], ramp[i1][1], frac));
+  const b = Math.round(lerp(ramp[i0][2], ramp[i1][2], frac));
+  return `rgb(${r}, ${g}, ${b})`;
+}
 
 function seededNoise(angle: number, seed: number): number {
   return (
@@ -30,7 +163,7 @@ function buildRockSprite(
   seed: number,
   variant: Extract<PondObstacleVariant, "boulder" | "slate" | "mossy">
 ): HTMLCanvasElement {
-  const cell = 5;
+  const cell = 4;
   const pad = 16;
   const dim = Math.ceil((radius + pad) * 2);
   const off = document.createElement("canvas");
@@ -41,7 +174,7 @@ function buildRockSprite(
 
   const cx = dim * 0.5;
   const cy = dim * 0.5;
-  const pal = FOLIAGE_PALETTES[variant];
+  const ramp = ROCK_RAMPS[variant];
   ctx.font = `bold ${cell + 1}px monospace`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -56,13 +189,14 @@ function buildRockSprite(
       const dy = (gy - cy) * (variant === "slate" ? 1.28 : 1);
       const dist = Math.hypot(dx, dy);
       const a = Math.atan2(dy, dx);
-      const edgeR = radius * (0.88 + seededNoise(a, seed));
+      const edgeN = fbm2D(gx * 0.045, gy * 0.045, seed + 5) * 0.14 - 0.07;
+      const edgeR = radius * (0.88 + seededNoise(a, seed) + edgeN);
 
-      if (dist >= edgeR && dist <= edgeR + 6) {
-        if ((Math.floor(gx) + Math.floor(gy) + seed) % 3 === 0) {
-          ctx.globalAlpha = 0.44;
-          ctx.fillStyle = pal.foam;
-          ctx.fillText(dist < edgeR + 3 ? "~" : ":", gx, gy);
+      if (dist >= edgeR && dist <= edgeR + 5) {
+        if (hash2D(Math.floor(gx), Math.floor(gy), seed) > 0.68) {
+          ctx.globalAlpha = 0.42;
+          ctx.fillStyle = "rgba(186, 240, 232, 0.5)";
+          ctx.fillText(dist < edgeR + 2.5 ? "~" : ":", gx, gy);
         }
         continue;
       }
@@ -74,28 +208,34 @@ function buildRockSprite(
       const ny = dist > 0.01 ? (dy / dist) * norm : 0;
       const dotSun = nx * sunX + ny * sunY;
 
-      const accentPatch =
-        variant === "mossy"
-          ? Math.sin(dx * 0.08 + seed) * Math.cos(dy * 0.08 - seed) > -0.05
-          : Math.sin(dx * 0.09 + seed) * Math.cos(dy * 0.08 - seed) > 0.42;
+      // Smooth organic mineral & moss noise (zero checkerboard!)
+      const strata =
+        variant === "slate"
+          ? fbm2D(dx * 0.03, dy * 0.12, seed)
+          : fbm2D(dx * 0.055, dy * 0.055, seed);
+      const mossNoise = fbm2D(dx * 0.05, dy * 0.05, seed + 131);
 
-      let fill: string;
-      let ch: string;
-      if (accentPatch && dotSun > -0.3) {
-        fill = pal.accent;
-        ch = variant === "mossy" ? "&" : glyphs[(Math.abs(Math.floor(gx + gy)) + seed) % 4];
-      } else if (dotSun > 0.18 || norm < 0.3) {
-        fill = pal.lit;
-        ch = glyphs[(Math.abs(Math.floor(gx * 3 + gy)) + seed) % 4];
-      } else if (dotSun > -0.28) {
-        fill = pal.mid;
-        ch = glyphs[3 + ((Math.abs(Math.floor(gx + gy * 2)) + seed) % 3)];
-      } else {
-        fill = pal.shade;
-        ch = glyphs[5 + ((Math.abs(Math.floor(gx + gy)) + seed) % 3)];
-      }
+      const light = clamp(
+        0.5 + dotSun * 0.42 + (1 - norm) * 0.16 + (strata - 0.5) * 0.34,
+        0,
+        1
+      );
 
-      ctx.globalAlpha = 0.36;
+      const useMoss =
+        (variant === "mossy" && mossNoise > 0.44) ||
+        (variant === "boulder" && mossNoise > 0.62 && dotSun > -0.2);
+
+      const fill = useMoss
+        ? sampleRamp(MOSS_ACCENT_RAMP, light)
+        : sampleRamp(ramp, light);
+
+      const gIdx = Math.min(
+        glyphs.length - 1,
+        Math.floor((1 - light) * (glyphs.length - 1) + strata * 1.5)
+      );
+      const ch = useMoss && mossNoise > 0.58 ? "&" : glyphs[Math.max(0, gIdx)];
+
+      ctx.globalAlpha = 0.24;
       ctx.fillStyle = fill;
       ctx.fillRect(gx - cell * 0.48, gy - cell * 0.48, cell * 0.96, cell * 0.96);
 
@@ -112,7 +252,7 @@ function buildBushSprite(
   seed: number,
   variant: Extract<PondObstacleVariant, "canopy" | "fern" | "reed" | "moss-shrub">
 ): HTMLCanvasElement {
-  const cell = 5;
+  const cell = 4;
   const pad = 16;
   const dim = Math.ceil((radius + pad) * 2);
   const off = document.createElement("canvas");
@@ -123,7 +263,7 @@ function buildBushSprite(
 
   const cx = dim * 0.5;
   const cy = dim * 0.5;
-  const pal = FOLIAGE_PALETTES[variant];
+  const ramp = BUSH_RAMPS[variant];
   ctx.font = `bold ${cell + 1}px monospace`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -150,6 +290,8 @@ function buildBushSprite(
       let bestDy = 0;
       let angle = 0;
 
+      const edgeNoise = fbm2D(gx * 0.06, gy * 0.06, seed + 29) * 0.18 - 0.09;
+
       for (const lobe of lobes) {
         const dx = gx - (cx + lobe.ox);
         const dy = gy - (cy + lobe.oy);
@@ -158,16 +300,14 @@ function buildBushSprite(
 
         let shapeFactor = 1;
         if (variant === "fern") {
-          // Star-like feathery fronds
           shapeFactor = 0.7 + 0.32 * Math.abs(Math.cos(a * 4 + seed));
         } else if (variant === "reed") {
-          // Spiky grass/reed tufts
           shapeFactor = 0.64 + 0.38 * Math.abs(Math.sin(a * 7 + seed));
         } else {
           shapeFactor = 0.9 + Math.sin(a * 4 + seed) * 0.1;
         }
 
-        const r = lobe.lr * shapeFactor;
+        const r = lobe.lr * (shapeFactor + edgeNoise);
         if (d <= r) {
           inside = true;
           const n = d / r;
@@ -182,44 +322,52 @@ function buildBushSprite(
 
       if (!inside) continue;
 
+      const leafCluster = fbm2D(gx * 0.085, gy * 0.085, seed);
+      const micro = hash2D(Math.floor(gx), Math.floor(gy), seed + 7);
+
+      // Organic airy gaps at outer canopy edge
+      if (minNorm > 0.82 && leafCluster < 0.45 && micro > 0.45) continue;
+
       const dotSun = bestDx * sunX + bestDy * sunY;
-      const leafHash = Math.abs(Math.floor(gx * 7 + gy * 13 + seed)) % 12;
+      const light = clamp(
+        0.48 + dotSun * 0.44 + (1 - minNorm) * 0.16 + (leafCluster - 0.5) * 0.42,
+        0,
+        1
+      );
 
-      if (minNorm > 0.85 && leafHash > 6) continue;
-
+      // Subtle woody twig hints deep inside canopy, or pale blossoms on moss-shrub/canopy
       let fill: string;
       let ch: string;
 
-      if (variant === "moss-shrub" && leafHash === 11 && dotSun > 0) {
-        fill = FOLIAGE_PALETTES["moss-shrub"].blossom;
-        ch = minNorm < 0.5 ? "o" : "°";
-      } else if (dotSun > 0.15 || minNorm < 0.34) {
-        fill = pal.lit;
-        ch =
-          variant === "reed"
-            ? REED_GLYPHS[leafHash % 4]
-            : variant === "fern"
+      if (minNorm < 0.28 && leafCluster < 0.28 && variant !== "reed") {
+        fill = "rgb(92, 74, 56)";
+        ch = "/";
+      } else if (
+        (variant === "moss-shrub" || variant === "canopy") &&
+        micro > 0.955 &&
+        light > 0.58
+      ) {
+        fill = micro > 0.978 ? "rgb(244, 232, 186)" : "rgb(236, 244, 224)";
+        ch = micro > 0.975 ? "o" : "°";
+      } else {
+        fill = sampleRamp(ramp, light);
+        if (variant === "reed") {
+          ch = REED_GLYPHS[Math.floor((1 - light) * 6 + micro * 2) % REED_GLYPHS.length];
+        } else if (variant === "fern") {
+          ch =
+            light > 0.68
               ? Math.abs(Math.cos(angle)) > 0.5
                 ? "~"
                 : Math.sin(angle) * Math.cos(angle) > 0
                   ? "\\"
                   : "/"
-              : BUSH_GLYPHS[leafHash % 4];
-      } else if (dotSun > -0.3) {
-        fill = pal.mid;
-        ch =
-          variant === "reed"
-            ? REED_GLYPHS[2 + (leafHash % 4)]
-            : BUSH_GLYPHS[2 + (leafHash % 4)];
-      } else {
-        fill = pal.shade;
-        ch =
-          variant === "reed"
-            ? REED_GLYPHS[4 + (leafHash % 4)]
-            : BUSH_GLYPHS[5 + (leafHash % 3)];
+              : BUSH_GLYPHS[Math.floor((1 - light) * 6 + micro * 2) % BUSH_GLYPHS.length];
+        } else {
+          ch = BUSH_GLYPHS[Math.floor((1 - light) * 6 + micro * 2) % BUSH_GLYPHS.length];
+        }
       }
 
-      ctx.globalAlpha = 0.28;
+      ctx.globalAlpha = 0.22;
       ctx.fillStyle = fill;
       ctx.fillRect(gx - cell * 0.46, gy - cell * 0.46, cell * 0.92, cell * 0.92);
 
@@ -252,15 +400,6 @@ function getObstacleSprite(obs: PondObstacle): HTMLCanvasElement {
   spriteCache.set(key, sprite);
   return sprite;
 }
-
-const ROCK_VARIANTS: Array<Extract<PondObstacleVariant, "boulder" | "slate" | "mossy">> = [
-  "boulder",
-  "slate",
-  "mossy",
-];
-const BUSH_VARIANTS: Array<
-  Extract<PondObstacleVariant, "canopy" | "fern" | "reed" | "moss-shrub">
-> = ["canopy", "fern", "reed", "moss-shrub"];
 
 function pickRandom<T>(arr: readonly T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
@@ -307,7 +446,6 @@ export function createPondObstacles(
     });
   };
 
-  // 1. Seal all 4 corners so no water peeks behind corners
   const corners: Array<{ cx: number; cy: number; sx: number; sy: number; tag: string }> = [
     { cx: 0.02, cy: 0.03, sx: 1, sy: 1, tag: "tl" },
     { cx: 0.98, cy: 0.03, sx: -1, sy: 1, tag: "tr" },
@@ -316,7 +454,6 @@ export function createPondObstacles(
   ];
 
   for (const c of corners) {
-    // Primary corner boulder sealing the corner
     pushObs(
       `corner-rock-${c.tag}`,
       "rock",
@@ -326,7 +463,6 @@ export function createPondObstacles(
       randomInRange(FOLIAGE_GEN_CONFIG.cornerBoulderRadiusRange)
     );
 
-    // Overlapping corner canopy/bush fanning inward slightly
     pushObs(
       `corner-bush-${c.tag}`,
       "bush",
@@ -336,7 +472,6 @@ export function createPondObstacles(
       randomInRange(FOLIAGE_GEN_CONFIG.cornerBushRadiusRange)
     );
 
-    // 2 random flanking elements curving along the corner arc to form an oval edge
     for (let f = 0; f < 2; f++) {
       const isHoriz = f === 0;
       const kind: PondObstacleKind = Math.random() < 0.45 ? "rock" : "bush";
@@ -354,9 +489,6 @@ export function createPondObstacles(
     }
   }
 
-  // 2. Organic oval banks:
-  //    Desktop -> left & right banks (middle-top & middle-bottom stay open)
-  //    Mobile  -> top & bottom caps (side-middles stay open)
   if (!isMobile) {
     const countPerSide = Math.round(
       randomInRange(FOLIAGE_GEN_CONFIG.desktopSideBankCountRange)
@@ -455,7 +587,6 @@ export function drawPondFoliage(
           ? Math.sin(nowSec * 0.68 + obs.swayPhase) * 0.02
           : 0;
 
-      // Cast shadow onto water / pond floor down-right
       ctx.save();
       const shadowOffsetX = obs.kind === "bush" ? 20 + swayX * 1.3 : 14;
       const shadowOffsetY = obs.kind === "bush" ? 24 + swayY * 1.3 : 17;
@@ -482,7 +613,6 @@ export function drawPondFoliage(
       ctx.fill();
       ctx.restore();
 
-      // Cached high-detail ASCII rock or swaying bush sprite
       const sprite = getObstacleSprite(obs);
       ctx.save();
       ctx.translate(obs.x + swayX, obs.y + swayY);
