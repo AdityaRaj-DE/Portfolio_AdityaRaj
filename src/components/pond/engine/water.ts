@@ -1,9 +1,13 @@
 import type { PondWaterPalette } from "@/types/pond";
+import { clamp, lerp } from "./math";
 import type { PondWorld } from "./pond";
 
 const FIELD_SIZE = 256;
 let cachedFieldA: Float32Array | null = null;
 let cachedFieldB: Float32Array | null = null;
+let cachedFloorCanvas: HTMLCanvasElement | null = null;
+let cachedFloorKey = "";
+const FLOOR_SEED = Math.floor(100 + Math.random() * 9000);
 
 /**
  * Builds a seamless 256x256 toroidal Voronoi-edge (F2 - F1) lookup table once.
@@ -73,6 +77,186 @@ function cellHash(gx: number, gy: number): number {
   return n - Math.floor(n);
 }
 
+function hash2D(ix: number, iy: number, seed: number): number {
+  let n =
+    Math.imul(ix, 374761393) ^
+    Math.imul(iy, 668265263) ^
+    Math.imul(seed, 1442695041);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+}
+
+function valueNoise2D(x: number, y: number, seed: number): number {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uy = fy * fy * (3 - 2 * fy);
+  return lerp(
+    lerp(hash2D(ix, iy, seed), hash2D(ix + 1, iy, seed), ux),
+    lerp(hash2D(ix, iy + 1, seed), hash2D(ix + 1, iy + 1, seed), ux),
+    uy
+  );
+}
+
+function fbm2D(x: number, y: number, seed: number): number {
+  return (
+    valueNoise2D(x, y, seed) * 0.6 +
+    valueNoise2D(x * 2.1, y * 2.1, seed + 17) * 0.28 +
+    valueNoise2D(x * 4.2, y * 4.2, seed + 41) * 0.12
+  );
+}
+
+/**
+ * Pre-renders the submerged pond floor (organic moss carpets + clustered river stones & pebbles)
+ * onto an offscreen canvas so caustics and koi swim visibly above a deep, textured riverbed.
+ */
+function getPondFloorCanvas(width: number, height: number): HTMLCanvasElement {
+  const key = `${Math.round(width / 40)}x${Math.round(height / 40)}`;
+  if (cachedFloorCanvas && cachedFloorKey === key) return cachedFloorCanvas;
+
+  const off = document.createElement("canvas");
+  off.width = Math.max(1, Math.floor(width));
+  off.height = Math.max(1, Math.floor(height));
+  const ctx = off.getContext("2d");
+  if (!ctx) return off;
+
+  const isMobile = width < 768;
+  const cell = 6;
+
+  // 1. Organic underwater moss & algae carpets
+  ctx.font = `${cell}px monospace`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (let y = cell * 0.5; y < height; y += cell) {
+    for (let x = cell * 0.5; x < width; x += cell) {
+      const m = fbm2D(x * 0.006, y * 0.006, FLOOR_SEED);
+      if (m < 0.46) continue;
+
+      const density = (m - 0.46) / 0.54;
+      const micro = hash2D(Math.floor(x), Math.floor(y), FLOOR_SEED + 3);
+      if (micro > 0.38 + density * 0.45) continue;
+
+      const gVal = Math.round(lerp(66, 126, density));
+      const bVal = Math.round(lerp(52, 82, density));
+      ctx.globalAlpha = clamp(0.18 + density * 0.28, 0, 0.48);
+      ctx.fillStyle = `rgb(24, ${gVal}, ${bVal})`;
+      ctx.fillRect(x - cell * 0.45, y - cell * 0.45, cell * 0.9, cell * 0.9);
+      ctx.fillStyle = `rgb(56, ${gVal + 32}, ${bVal + 18})`;
+      ctx.fillText(micro > 0.62 ? "&" : micro > 0.35 ? ":" : ".", x, y);
+    }
+  }
+
+  // 2. High-detail ASCII submerged river stones & pebbles (irregular faceted shapes, never plain ovals)
+  const clusterCount = isMobile ? 7 : 12;
+  const stones: Array<{ x: number; y: number; r: number; s: number }> = [];
+
+  for (let c = 0; c < clusterCount; c++) {
+    const cx = (0.1 + hash2D(c, 1, FLOOR_SEED) * 0.8) * width;
+    const cy = (0.1 + hash2D(c, 2, FLOOR_SEED) * 0.8) * height;
+    const count = 3 + Math.floor(hash2D(c, 3, FLOOR_SEED) * 5);
+
+    for (let i = 0; i < count; i++) {
+      const a = hash2D(c * 13 + i, 4, FLOOR_SEED) * Math.PI * 2;
+      const dist = hash2D(c * 13 + i, 5, FLOOR_SEED) * (isMobile ? 48 : 74);
+      const r =
+        (isMobile ? 8 : 11) +
+        Math.pow(hash2D(c * 13 + i, 6, FLOOR_SEED), 1.4) * (isMobile ? 18 : 28);
+      stones.push({
+        x: cx + Math.cos(a) * dist,
+        y: cy + Math.sin(a) * dist,
+        r,
+        s: c * 31 + i + 17,
+      });
+    }
+  }
+
+  stones.sort((a, b) => b.r - a.r);
+
+  const sCell = 4;
+  const sunX = -0.65;
+  const sunY = -0.75;
+  const stoneGlyphs = ["%", "=", "+", "*", ":", "."] as const;
+
+  ctx.font = `bold ${sCell + 1}px monospace`;
+  for (const st of stones) {
+    const mossyTone = st.s % 3 === 0;
+    const pad = 8;
+    const x0 = Math.max(0, Math.floor((st.x - st.r - pad) / sCell) * sCell);
+    const x1 = Math.min(width, st.x + st.r + pad);
+    const y0 = Math.max(0, Math.floor((st.y - st.r - pad) / sCell) * sCell);
+    const y1 = Math.min(height, st.y + st.r + pad);
+
+    // Shadow pass (offset down-right)
+    for (let gy = y0 + sCell * 0.5; gy <= y1; gy += sCell) {
+      for (let gx = x0 + sCell * 0.5; gx <= x1; gx += sCell) {
+        const dx = gx - (st.x + 5);
+        const dy = gy - (st.y + 6);
+        const dist = Math.hypot(dx, dy);
+        const a = Math.atan2(dy, dx);
+        const edgeR =
+          st.r *
+          (0.86 +
+            Math.sin(a * 3 + st.s) * 0.12 +
+            Math.cos(a * 5 - st.s * 0.7) * 0.08);
+        if (dist <= edgeR) {
+          ctx.globalAlpha = 0.28;
+          ctx.fillStyle = "#01090b";
+          ctx.fillRect(gx - sCell * 0.48, gy - sCell * 0.48, sCell * 0.96, sCell * 0.96);
+        }
+      }
+    }
+
+    // Faceted ASCII stone body (submerged teal-moss mineral shading)
+    for (let gy = y0 + sCell * 0.5; gy <= y1; gy += sCell) {
+      for (let gx = x0 + sCell * 0.5; gx <= x1; gx += sCell) {
+        const dx = gx - st.x;
+        const dy = gy - st.y;
+        const dist = Math.hypot(dx, dy);
+        const a = Math.atan2(dy, dx);
+        const edgeR =
+          st.r *
+          (0.86 +
+            Math.sin(a * 3 + st.s) * 0.12 +
+            Math.cos(a * 5 - st.s * 0.7) * 0.08);
+        if (dist > edgeR) continue;
+
+        const norm = dist / edgeR;
+        const nx = dist > 0.01 ? (dx / dist) * norm : 0;
+        const ny = dist > 0.01 ? (dy / dist) * norm : 0;
+        const dotSun = nx * sunX + ny * sunY;
+        const mineral = fbm2D(dx * 0.09, dy * 0.09, st.s);
+        const light = clamp(
+          0.48 + dotSun * 0.42 + (1 - norm) * 0.18 + (mineral - 0.5) * 0.3,
+          0,
+          1
+        );
+
+        const rCol = Math.round(lerp(12, mossyTone ? 54 : 58, light));
+        const gCol = Math.round(lerp(36, mossyTone ? 116 : 108, light));
+        const bCol = Math.round(lerp(38, mossyTone ? 78 : 100, light));
+
+        ctx.globalAlpha = 0.24 + light * 0.18;
+        ctx.fillStyle = `rgb(${rCol}, ${gCol}, ${bCol})`;
+        ctx.fillRect(gx - sCell * 0.48, gy - sCell * 0.48, sCell * 0.96, sCell * 0.96);
+
+        ctx.globalAlpha = 0.42 + light * 0.36;
+        ctx.fillStyle = `rgb(${rCol + 26}, ${gCol + 34}, ${bCol + 26})`;
+        const gIdx = Math.min(
+          stoneGlyphs.length - 1,
+          Math.floor((1 - light) * (stoneGlyphs.length - 1))
+        );
+        ctx.fillText(stoneGlyphs[Math.max(0, gIdx)], gx, gy);
+      }
+    }
+  }
+
+  cachedFloorCanvas = off;
+  cachedFloorKey = key;
+  return off;
+}
+
 /**
  * Renders the pond water environment:
  * 1. Deep-teal-to-sunlit-turquoise radial depth base + submerged stones
@@ -108,28 +292,11 @@ export function drawPondWater(
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
 
-  // 2. Submerged pond floor stones
-  const stones = [
-    [0.52, 0.24, 56],
-    [0.58, 0.29, 38],
-    [0.47, 0.3, 32],
-    [0.78, 0.72, 64],
-    [0.24, 0.68, 48],
-  ];
-  ctx.save();
-  for (const [sx, sy, sr] of stones) {
-    const x = sx * width;
-    const y = sy * height;
-    const sg = ctx.createRadialGradient(x, y, sr * 0.1, x, y, sr);
-    sg.addColorStop(0, "rgba(14, 58, 54, 0.34)");
-    sg.addColorStop(0.72, "rgba(8, 36, 36, 0.2)");
-    sg.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = sg;
-    ctx.beginPath();
-    ctx.ellipse(x, y, sr * 1.25, sr * 0.92, sx * 3, 0, Math.PI * 2);
-    ctx.fill();
+  // 2. Submerged mossy pond floor & clustered river stones/pebbles
+  if (typeof document !== "undefined") {
+    const floor = getPondFloorCanvas(width, height);
+    ctx.drawImage(floor, 0, 0);
   }
-  ctx.restore();
 
   // 3. Soft dappled sunlight patches
   for (const patch of world.patches) {
