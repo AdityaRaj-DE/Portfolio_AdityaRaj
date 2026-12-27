@@ -188,7 +188,7 @@ export function resizePondWorld(
     pad.targetY *= sy;
   }
 
-  resizePondObstacles(world.obstacles, width, height);
+  world.obstacles = resizePondObstacles(world.obstacles, width, height);
 
   for (const speck of world.specks) {
     speck.x *= sx;

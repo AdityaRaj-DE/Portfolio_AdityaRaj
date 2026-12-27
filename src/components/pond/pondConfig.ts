@@ -214,59 +214,54 @@ export const FOLIAGE_LAYOUT: Array<{
     | "fern"
     | "reed"
     | "moss-shrub";
+  scope?: "all" | "desktop" | "mobile";
   nx: number;
   ny: number;
   rRatio: number;
   seed: number;
 }> = [
-  // Top-left corner & upper-left bank
-  { id: "rock-tl-1", kind: "rock", variant: "boulder", nx: 0.04, ny: 0.08, rRatio: 0.135, seed: 11 },
-  { id: "rock-tl-2", kind: "rock", variant: "slate", nx: 0.12, ny: 0.05, rRatio: 0.058, seed: 17 },
-  { id: "bush-tl-1", kind: "bush", variant: "canopy", nx: 0.02, ny: 0.16, rRatio: 0.105, seed: 23 },
-  { id: "bush-tl-2", kind: "bush", variant: "fern", nx: 0.17, ny: 0.03, rRatio: 0.068, seed: 31 },
-
-  // Top edge (framing under navbar)
-  { id: "bush-top-1", kind: "bush", variant: "reed", nx: 0.27, ny: 0.02, rRatio: 0.045, seed: 37 },
-  { id: "rock-top-1", kind: "rock", variant: "mossy", nx: 0.38, ny: 0.02, rRatio: 0.052, seed: 41 },
-  { id: "bush-top-2", kind: "bush", variant: "moss-shrub", nx: 0.48, ny: 0.015, rRatio: 0.062, seed: 43 },
-  { id: "rock-top-2", kind: "rock", variant: "slate", nx: 0.6, ny: 0.02, rRatio: 0.042, seed: 47 },
-  { id: "bush-top-3", kind: "bush", variant: "fern", nx: 0.71, ny: 0.02, rRatio: 0.075, seed: 51 },
-  { id: "bush-top-4", kind: "bush", variant: "canopy", nx: 0.82, ny: 0.03, rRatio: 0.095, seed: 53 },
+  // ── 4 Corners (shared, heavier to curve the pond into an oval) ──
+  // Top-left corner
+  { id: "rock-tl-1", kind: "rock", variant: "boulder", scope: "all", nx: 0.04, ny: 0.08, rRatio: 0.145, seed: 11 },
+  { id: "rock-tl-2", kind: "rock", variant: "slate", scope: "all", nx: 0.14, ny: 0.04, rRatio: 0.072, seed: 17 },
+  { id: "bush-tl-1", kind: "bush", variant: "canopy", scope: "all", nx: 0.02, ny: 0.18, rRatio: 0.115, seed: 23 },
+  { id: "bush-tl-2", kind: "bush", variant: "fern", scope: "all", nx: 0.21, ny: 0.02, rRatio: 0.058, seed: 31 },
 
   // Top-right corner
-  { id: "rock-tr-1", kind: "rock", variant: "boulder", nx: 0.95, ny: 0.09, rRatio: 0.145, seed: 59 },
-  { id: "rock-tr-2", kind: "rock", variant: "mossy", nx: 0.88, ny: 0.13, rRatio: 0.05, seed: 61 },
-  { id: "bush-tr-1", kind: "bush", variant: "canopy", nx: 0.97, ny: 0.22, rRatio: 0.11, seed: 67 },
-  { id: "bush-tr-2", kind: "bush", variant: "reed", nx: 0.92, ny: 0.28, rRatio: 0.046, seed: 71 },
-
-  // Right border (varied boulders, slate & hanging foliage)
-  { id: "bush-r-1", kind: "bush", variant: "fern", nx: 0.98, ny: 0.37, rRatio: 0.072, seed: 73 },
-  { id: "rock-r-1", kind: "rock", variant: "slate", nx: 0.96, ny: 0.49, rRatio: 0.125, seed: 79 },
-  { id: "rock-r-2", kind: "rock", variant: "boulder", nx: 0.9, ny: 0.56, rRatio: 0.062, seed: 83 },
-  { id: "rock-r-3", kind: "rock", variant: "mossy", nx: 0.95, ny: 0.63, rRatio: 0.038, seed: 89 },
-  { id: "bush-r-2", kind: "bush", variant: "moss-shrub", nx: 0.98, ny: 0.72, rRatio: 0.09, seed: 97 },
+  { id: "rock-tr-1", kind: "rock", variant: "boulder", scope: "all", nx: 0.95, ny: 0.09, rRatio: 0.15, seed: 59 },
+  { id: "rock-tr-2", kind: "rock", variant: "mossy", scope: "all", nx: 0.86, ny: 0.05, rRatio: 0.068, seed: 61 },
+  { id: "bush-tr-1", kind: "bush", variant: "canopy", scope: "all", nx: 0.97, ny: 0.21, rRatio: 0.115, seed: 67 },
+  { id: "bush-tr-2", kind: "bush", variant: "fern", scope: "all", nx: 0.79, ny: 0.02, rRatio: 0.055, seed: 51 },
 
   // Bottom-right corner
-  { id: "rock-br-1", kind: "rock", variant: "boulder", nx: 0.94, ny: 0.9, rRatio: 0.13, seed: 109 },
-  { id: "bush-br-1", kind: "bush", variant: "canopy", nx: 0.84, ny: 0.95, rRatio: 0.115, seed: 127 },
-  { id: "bush-br-2", kind: "bush", variant: "fern", nx: 0.97, ny: 0.82, rRatio: 0.068, seed: 139 },
-  { id: "rock-br-2", kind: "rock", variant: "slate", nx: 0.75, ny: 0.97, rRatio: 0.048, seed: 145 },
-
-  // Bottom border
-  { id: "bush-bot-1", kind: "bush", variant: "reed", nx: 0.64, ny: 0.98, rRatio: 0.056, seed: 149 },
-  { id: "rock-bot-1", kind: "rock", variant: "mossy", nx: 0.52, ny: 0.98, rRatio: 0.072, seed: 151 },
-  { id: "bush-bot-2", kind: "bush", variant: "moss-shrub", nx: 0.4, ny: 0.98, rRatio: 0.088, seed: 157 },
-  { id: "rock-bot-2", kind: "rock", variant: "boulder", nx: 0.28, ny: 0.97, rRatio: 0.044, seed: 163 },
-  { id: "bush-bot-3", kind: "bush", variant: "fern", nx: 0.18, ny: 0.96, rRatio: 0.066, seed: 167 },
+  { id: "rock-br-1", kind: "rock", variant: "boulder", scope: "all", nx: 0.94, ny: 0.9, rRatio: 0.145, seed: 109 },
+  { id: "bush-br-1", kind: "bush", variant: "canopy", scope: "all", nx: 0.83, ny: 0.96, rRatio: 0.11, seed: 127 },
+  { id: "bush-br-2", kind: "bush", variant: "fern", scope: "all", nx: 0.97, ny: 0.8, rRatio: 0.072, seed: 139 },
+  { id: "rock-br-2", kind: "rock", variant: "slate", scope: "all", nx: 0.76, ny: 0.98, rRatio: 0.048, seed: 145 },
 
   // Bottom-left corner
-  { id: "rock-bl-1", kind: "rock", variant: "mossy", nx: 0.05, ny: 0.91, rRatio: 0.14, seed: 173 },
-  { id: "bush-bl-1", kind: "bush", variant: "canopy", nx: 0.11, ny: 0.96, rRatio: 0.095, seed: 179 },
-  { id: "rock-bl-2", kind: "rock", variant: "slate", nx: 0.03, ny: 0.79, rRatio: 0.052, seed: 181 },
+  { id: "rock-bl-1", kind: "rock", variant: "mossy", scope: "all", nx: 0.05, ny: 0.91, rRatio: 0.145, seed: 173 },
+  { id: "bush-bl-1", kind: "bush", variant: "canopy", scope: "all", nx: 0.15, ny: 0.96, rRatio: 0.1, seed: 179 },
+  { id: "rock-bl-2", kind: "rock", variant: "slate", scope: "all", nx: 0.02, ny: 0.79, rRatio: 0.062, seed: 181 },
+  { id: "bush-bl-2", kind: "bush", variant: "reed", scope: "all", nx: 0.23, ny: 0.98, rRatio: 0.048, seed: 167 },
 
-  // Left border
-  { id: "bush-l-1", kind: "bush", variant: "reed", nx: 0.02, ny: 0.68, rRatio: 0.06, seed: 191 },
-  { id: "rock-l-1", kind: "rock", variant: "boulder", nx: 0.02, ny: 0.55, rRatio: 0.098, seed: 193 },
-  { id: "bush-l-2", kind: "bush", variant: "fern", nx: 0.03, ny: 0.42, rRatio: 0.078, seed: 197 },
-  { id: "rock-l-2", kind: "rock", variant: "mossy", nx: 0.02, ny: 0.3, rRatio: 0.046, seed: 199 },
+  // ── Desktop-only: Left & Right side banks (middle-top & middle-bottom stay OPEN -> horizontal oval) ──
+  { id: "bush-r-1", kind: "bush", variant: "fern", scope: "desktop", nx: 0.98, ny: 0.35, rRatio: 0.075, seed: 73 },
+  { id: "rock-r-1", kind: "rock", variant: "slate", scope: "desktop", nx: 0.96, ny: 0.49, rRatio: 0.12, seed: 79 },
+  { id: "rock-r-2", kind: "rock", variant: "boulder", scope: "desktop", nx: 0.91, ny: 0.56, rRatio: 0.058, seed: 83 },
+  { id: "bush-r-2", kind: "bush", variant: "moss-shrub", scope: "desktop", nx: 0.98, ny: 0.69, rRatio: 0.088, seed: 97 },
+
+  { id: "bush-l-1", kind: "bush", variant: "reed", scope: "desktop", nx: 0.02, ny: 0.67, rRatio: 0.064, seed: 191 },
+  { id: "rock-l-1", kind: "rock", variant: "boulder", scope: "desktop", nx: 0.02, ny: 0.53, rRatio: 0.098, seed: 193 },
+  { id: "bush-l-2", kind: "bush", variant: "fern", scope: "desktop", nx: 0.03, ny: 0.39, rRatio: 0.078, seed: 197 },
+  { id: "rock-l-2", kind: "rock", variant: "mossy", scope: "desktop", nx: 0.02, ny: 0.28, rRatio: 0.048, seed: 199 },
+
+  // ── Mobile-only: Top & Bottom caps (side middles stay OPEN -> vertical oval) ──
+  { id: "bush-mob-top-1", kind: "bush", variant: "reed", scope: "mobile", nx: 0.35, ny: 0.02, rRatio: 0.058, seed: 211 },
+  { id: "rock-mob-top-1", kind: "rock", variant: "mossy", scope: "mobile", nx: 0.5, ny: 0.015, rRatio: 0.075, seed: 223 },
+  { id: "bush-mob-top-2", kind: "bush", variant: "moss-shrub", scope: "mobile", nx: 0.65, ny: 0.02, rRatio: 0.062, seed: 227 },
+
+  { id: "bush-mob-bot-1", kind: "bush", variant: "fern", scope: "mobile", nx: 0.36, ny: 0.98, rRatio: 0.062, seed: 233 },
+  { id: "rock-mob-bot-1", kind: "rock", variant: "boulder", scope: "mobile", nx: 0.51, ny: 0.98, rRatio: 0.078, seed: 239 },
+  { id: "bush-mob-bot-2", kind: "bush", variant: "reed", scope: "mobile", nx: 0.66, ny: 0.98, rRatio: 0.056, seed: 241 },
 ];

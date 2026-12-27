@@ -252,7 +252,9 @@ export function createPondObstacles(
   const scale = isMobile ? 0.6 : 1.14;
   const minDim = Math.min(width, height);
 
-  return FOLIAGE_LAYOUT.map((spec, idx) => ({
+  return FOLIAGE_LAYOUT.filter((spec) =>
+    isMobile ? spec.scope !== "desktop" : spec.scope !== "mobile"
+  ).map((spec, idx) => ({
     id: spec.id,
     kind: spec.kind,
     variant: spec.variant,
@@ -271,16 +273,8 @@ export function resizePondObstacles(
   obstacles: PondObstacle[],
   width: number,
   height: number
-) {
-  const isMobile = width < POND_CONFIG.mobileBreakpoint;
-  const scale = isMobile ? 0.6 : 1.14;
-  const minDim = Math.min(width, height);
-
-  for (const obs of obstacles) {
-    obs.x = obs.nx * width;
-    obs.y = obs.ny * height;
-    obs.radius = Math.max(20, obs.rRatio * minDim * scale);
-  }
+): PondObstacle[] {
+  return createPondObstacles(width, height);
 }
 
 export function drawPondFoliage(
