@@ -12,9 +12,19 @@ export type KoiTurnStyle = "subtle-arc" | "balanced" | "snappy";
 
 export type PondObstacleKind = "rock" | "bush";
 
+export type PondObstacleVariant =
+  | "boulder"
+  | "slate"
+  | "mossy"
+  | "canopy"
+  | "fern"
+  | "reed"
+  | "moss-shrub";
+
 export interface PondObstacle {
   id: string;
   kind: PondObstacleKind;
+  variant: PondObstacleVariant;
   nx: number; // normalized viewport x (0..1)
   ny: number; // normalized viewport y (0..1)
   rRatio: number; // radius relative to min(width, height)
