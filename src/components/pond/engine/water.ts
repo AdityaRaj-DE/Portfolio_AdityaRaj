@@ -230,7 +230,12 @@ export function drawPondWater(
       const h = cellHash(c, r);
 
       if (intensity > brightThresh) {
-        ctx.globalAlpha = Math.min(0.86, intensity * 0.92);
+        // Dark refractive trough / floor shadow offset down-right from bright caustic crest
+        ctx.globalAlpha = Math.min(0.45, intensity * 0.42);
+        ctx.fillStyle = "#01090b";
+        ctx.fillText("·", px + 3, py + 4);
+
+        ctx.globalAlpha = Math.min(0.88, intensity * 0.94);
         ctx.fillStyle = "rgba(164, 248, 234, 0.06)";
         ctx.fillRect(px - cell * 0.44, py - cell * 0.44, cell * 0.88, cell * 0.88);
 
@@ -246,11 +251,16 @@ export function drawPondWater(
         ctx.globalAlpha = intensity * 0.46;
         ctx.fillStyle = palette.speck;
         ctx.fillText(h > 0.5 ? "·" : ".", px, py);
-      } else if (h < 0.014 && sunMask > 0.45) {
-        // Transient in-place twinkling specular sun glints
+      } else if (h < 0.016 && sunMask > 0.42) {
+        // Transient in-place twinkling specular sun glints WITH paired floor shadow
         const twinkle = 0.5 + 0.5 * Math.sin(nowSec * 1.6 + h * 320);
-        if (twinkle > 0.74) {
-          ctx.globalAlpha = (twinkle - 0.74) * 2.1 * sunMask * world.moodBrightness;
+        if (twinkle > 0.72) {
+          const sparkAlpha = (twinkle - 0.72) * 2.3 * sunMask * world.moodBrightness;
+          ctx.globalAlpha = sparkAlpha * 0.52;
+          ctx.fillStyle = "#01090b";
+          ctx.fillText("·", px + 4, py + 5);
+
+          ctx.globalAlpha = sparkAlpha;
           ctx.fillStyle = "#dcfef6";
           ctx.fillText(twinkle > 0.9 ? "*" : "+", px, py);
         }

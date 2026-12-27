@@ -93,6 +93,9 @@ export interface Ripple {
   opacity: number;
   strength: number;
   accent: "emerald" | "water";
+  kind: "ring" | "wake";
+  angle: number;
+  seed: number;
 }
 
 export interface LilyPad {

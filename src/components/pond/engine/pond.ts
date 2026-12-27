@@ -89,7 +89,7 @@ export function createPondWorld(width: number, height: number): PondWorld {
 
   const ripples: Ripple[] = Array.from(
     { length: POND_CONFIG.maxRipples },
-    () => ({
+    (_, idx) => ({
       active: false,
       x: 0,
       y: 0,
@@ -98,6 +98,9 @@ export function createPondWorld(width: number, height: number): PondWorld {
       opacity: 0,
       strength: 1,
       accent: "water",
+      kind: "ring",
+      angle: 0,
+      seed: idx * 1.7,
     })
   );
 
@@ -197,17 +200,22 @@ export function spawnRipple(
   x: number,
   y: number,
   strength = 0.7,
-  accent: "emerald" | "water" = "water"
+  accent: "emerald" | "water" = "water",
+  kind: "ring" | "wake" = "ring",
+  angle = 0
 ) {
   const slot = world.ripples.find((r) => !r.active) ?? world.ripples[0];
   slot.active = true;
   slot.x = x;
   slot.y = y;
-  slot.radius = 4;
-  slot.maxRadius = 60 + strength * 72;
-  slot.opacity = 0.56 * Math.min(1.2, strength);
+  slot.radius = kind === "wake" ? 6 : 4;
+  slot.maxRadius = (kind === "wake" ? 42 : 60) + strength * 72;
+  slot.opacity = 0.58 * Math.min(1.2, strength);
   slot.strength = strength;
   slot.accent = accent;
+  slot.kind = kind;
+  slot.angle = angle;
+  slot.seed = Math.random() * 10;
 }
 
 export function dropFood(world: PondWorld, x: number, y: number) {
@@ -464,10 +472,10 @@ export function stepPondWorld(
       }
     );
 
-    // Subtle tail wake ripple during active tail kicks
+    // Subtle V-shaped tail wake during active tail kicks
     if (koi.kick > 0.65 && Math.random() < dt * 2.4) {
       const tail = koi.segments[koi.segments.length - 1];
-      spawnRipple(world, tail.x, tail.y, 0.32, "water");
+      spawnRipple(world, tail.x, tail.y, 0.36, "water", "wake", tail.angle);
     }
   }
 }

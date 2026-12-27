@@ -385,44 +385,82 @@ export function renderPond(
   const palette = POND_CONFIG.waterThemes[snapshot.waterTheme];
   drawPondWater(ctx, world, palette, nowSec);
 
-  // ASCII + ring ripples
+  // Organic broken ASCII wave-packet ripples & V-shaped fish wakes (no rigid circles)
   ctx.save();
-  ctx.font = "11px monospace";
+  ctx.font = "10px monospace";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   for (const r of world.ripples) {
     if (!r.active) continue;
     const op = Math.max(0, r.opacity);
-    const color =
+    const crestColor =
       r.accent === "emerald"
-        ? "rgba(16, 185, 129, 0.9)"
-        : "rgba(190, 244, 236, 0.78)";
+        ? "rgba(16, 185, 129, 0.92)"
+        : "rgba(196, 248, 238, 0.84)";
 
-    ctx.globalAlpha = op;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
-    ctx.stroke();
+    if (r.kind === "wake") {
+      // V-shaped Kelvin wake arcs trailing behind the fish tail
+      const backAngle = r.angle + Math.PI;
+      for (const side of [-1, 1]) {
+        const armAngle = backAngle + side * 0.46;
+        for (let step = 0; step < 5; step++) {
+          const dist = r.radius * (0.45 + step * 0.14);
+          const wx = r.x + Math.cos(armAngle) * dist;
+          const wy = r.y + Math.sin(armAngle) * dist;
+          ctx.globalAlpha = op * (1 - step * 0.16) * 0.4;
+          ctx.fillStyle = "#01090b";
+          ctx.fillText("·", wx + 2, wy + 3);
+          ctx.globalAlpha = op * (1 - step * 0.16);
+          ctx.fillStyle = crestColor;
+          ctx.fillText(step % 2 === 0 ? "~" : ":", wx, wy);
+        }
+      }
+      continue;
+    }
 
-    // Directional ASCII glyphs along the ripple crest
-    ctx.fillStyle = color;
-    const glyphCount = Math.max(8, Math.min(20, Math.round(r.radius / 6)));
+    // Organic wobbly broken wave-ring (crest + shadowed trough + secondary trailing wave)
+    const glyphCount = Math.max(14, Math.min(34, Math.round(r.radius * 0.48)));
     for (let g = 0; g < glyphCount; g++) {
       const a = (g / glyphCount) * Math.PI * 2;
-      const gx = r.x + Math.cos(a) * r.radius;
-      const gy = r.y + Math.sin(a) * r.radius;
+      // Break up ring naturally into wave packets instead of a uniform circle
+      const packet = 0.5 + 0.5 * Math.sin(a * 3 + r.seed * 2.1 + nowSec * 1.2);
+      if (packet < 0.28) continue;
+
+      const wobble =
+        Math.sin(a * 3 + r.seed) * 3.5 + Math.cos(a * 5 - nowSec * 2.2) * 1.8;
+      const rad = r.radius + wobble;
+      const gx = r.x + Math.cos(a) * rad;
+      const gy = r.y + Math.sin(a) * rad;
+
       const tx = -Math.sin(a);
       const ty = Math.cos(a);
       const ch =
-        Math.abs(ty) < 0.38
+        Math.abs(ty) < 0.36
           ? "-"
-          : Math.abs(tx) < 0.38
+          : Math.abs(tx) < 0.36
             ? "|"
             : tx * ty > 0
               ? "\\"
               : "/";
-      ctx.fillText(ch, gx, gy);
+
+      // Dark shadowed trough just inside the wave crest
+      const txIn = r.x + Math.cos(a) * Math.max(2, rad - 4);
+      const tyIn = r.y + Math.sin(a) * Math.max(2, rad - 4);
+      ctx.globalAlpha = op * packet * 0.48;
+      ctx.fillStyle = "#01090b";
+      ctx.fillText("·", txIn + 2, tyIn + 2);
+
+      // Bright ASCII wave crest
+      ctx.globalAlpha = op * packet;
+      ctx.fillStyle = crestColor;
+      ctx.fillText(packet > 0.72 ? ch : "~", gx, gy);
+
+      // Fainter secondary trailing ring
+      if (r.radius > 22 && g % 2 === 0) {
+        const rad2 = rad * 0.64;
+        ctx.globalAlpha = op * packet * 0.42;
+        ctx.fillText("·", r.x + Math.cos(a) * rad2, r.y + Math.sin(a) * rad2);
+      }
     }
   }
   ctx.restore();
