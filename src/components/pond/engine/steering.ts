@@ -291,8 +291,8 @@ export function computeObstacleAvoidance(
 }
 
 /**
- * Multi-pass hard wall boundary projection: guarantees koi never swim
- * on top of rocks/bushes and never ping-pong between overlapping corner clusters.
+ * Multi-pass hard wall boundary projection on head, shoulder, mid-body, and tail:
+ * guarantees no part of the koi swims under rocks or foliage.
  */
 export function resolveObstacleCollisions(
   koi: KoiEntity,
@@ -300,40 +300,58 @@ export function resolveObstacleCollisions(
   width: number,
   height: number
 ) {
-  const head = koi.segments[0];
-  const headClearance = 14;
+  const segs = koi.segments;
+  const head = segs[0];
+  const bodyHalfWidth = koi.length * POND_CONFIG.size.widthRatio * (1 - koi.depth * 0.24);
+  const checkIndices = [0, 4, 9, segs.length - 1];
+
   let netNx = 0;
   let netNy = 0;
-  let hit = false;
+  let headHit = false;
 
   for (let pass = 0; pass < 2; pass++) {
-    for (let i = 0; i < obstacles.length; i++) {
-      const obs = obstacles[i];
-      const minDist = obs.radius + headClearance;
-      const dx = head.x - obs.x;
-      const dy = head.y - obs.y;
-      const dist = Math.hypot(dx, dy);
+    for (let ci = 0; ci < checkIndices.length; ci++) {
+      const idx = checkIndices[ci];
+      const seg = segs[idx];
+      if (!seg) continue;
 
-      if (dist < minDist) {
-        const nx = dist > 0.01 ? dx / dist : width * 0.5 - obs.x;
-        const ny = dist > 0.01 ? dy / dist : height * 0.5 - obs.y;
-        const nLen = Math.hypot(nx, ny) || 1;
-        const ux = nx / nLen;
-        const uy = ny / nLen;
-        head.x = obs.x + ux * minDist;
-        head.y = obs.y + uy * minDist;
-        netNx += ux;
-        netNy += uy;
-        hit = true;
+      const segClearance =
+        idx === 0
+          ? bodyHalfWidth * 0.72 + 8
+          : idx === 4
+            ? bodyHalfWidth * 0.95 + 6
+            : bodyHalfWidth * 0.45 + 6;
+
+      for (let i = 0; i < obstacles.length; i++) {
+        const obs = obstacles[i];
+        const minDist = obs.radius + segClearance;
+        const dx = seg.x - obs.x;
+        const dy = seg.y - obs.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist < minDist) {
+          const nx = dist > 0.01 ? dx / dist : width * 0.5 - obs.x;
+          const ny = dist > 0.01 ? dy / dist : height * 0.5 - obs.y;
+          const nLen = Math.hypot(nx, ny) || 1;
+          const ux = nx / nLen;
+          const uy = ny / nLen;
+          seg.x = obs.x + ux * minDist;
+          seg.y = obs.y + uy * minDist;
+
+          if (idx === 0) {
+            netNx += ux;
+            netNy += uy;
+            headHit = true;
+          }
+        }
       }
     }
   }
 
-  // Keep head inside pond bounds so it cannot get wedged behind a corner boulder
   head.x = Math.max(16, Math.min(width - 16, head.x));
   head.y = Math.max(16, Math.min(height - 16, head.y));
 
-  if (!hit) return;
+  if (!headHit) return;
 
   const nLen = Math.hypot(netNx, netNy) || 1;
   const ux = netNx / nLen;
@@ -341,7 +359,6 @@ export function resolveObstacleCollisions(
   const hx = Math.cos(koi.angle);
   const hy = Math.sin(koi.angle);
 
-  // Only redirect if fish is heading INTO the wall (dot < 0.15)
   if (hx * ux + hy * uy < 0.15) {
     const outward = Math.atan2(uy, ux);
     const diff = normalizeAngle(koi.angle - outward);
