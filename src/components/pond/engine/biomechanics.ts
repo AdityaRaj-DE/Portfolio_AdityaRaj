@@ -20,13 +20,10 @@ export function updateBurstAndCoast(
   // Smooth natural swim beat cycle
   koi.beat = 0.5 + 0.5 * Math.sin(nowSec * 0.55 + koi.id * 1.9);
 
-  if (startled) {
-    koi.kick = 1;
-    koi.flee = Math.max(koi.flee, 0.95);
-  } else if (seekingFood && nowSec >= koi.kickEndsAt) {
+  if (seekingFood && !startled && nowSec >= koi.kickEndsAt) {
     koi.kick = Math.max(koi.kick, 0.78);
     koi.kickEndsAt = nowSec + 0.36;
-  } else if (nowSec >= koi.nextKickAt && koi.cruiseSpeedFactor > 0.35) {
+  } else if (!startled && nowSec >= koi.nextKickAt && koi.cruiseSpeedFactor > 0.35) {
     koi.kick = Math.max(koi.kick, biomechanics.kickEnergyBoost);
     const kickDur = randomInRange(biomechanics.kickDurationRange);
     koi.kickEndsAt = nowSec + kickDur;
@@ -124,7 +121,7 @@ export function updateTurningAndFins(
   if (koi.turnStyle === "subtle-arc" && !startled) {
     maxTurn *= 0.78;
   }
-  if (isSnappy) {
+  if (isSnappy && !startled) {
     maxTurn *= biomechanics.snappyTurnRateMultiplier;
   }
 

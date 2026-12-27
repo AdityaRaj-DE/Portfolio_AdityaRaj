@@ -178,7 +178,7 @@ export function stepKoi(
   let desiredAngle = koi.angle;
   let seekingFood = false;
 
-  if (koi.flee > 0.55) {
+  if (koi.flee > 0.72) {
     desiredAngle = koi.fleeAngle;
   } else {
     const foodMatch = findNearestPellet(koi, pellets);

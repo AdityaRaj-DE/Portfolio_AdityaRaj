@@ -40,9 +40,9 @@ export const POND_CONFIG: PondConfig = {
     wanderMaxTurnRate: 0.58,
     seekSpeedMultiplier: 1.65,
     seekMaxTurnRate: 2.85,
-    startleSpeedMultiplier: 2.15,
-    startleMaxTurnRate: 3.6,
-    startleDurationSec: 1.8,
+    startleSpeedMultiplier: 2.05,
+    startleMaxTurnRate: 2.45,
+    startleDurationSec: 1.2,
     contactCalmFactor: 0.45,
   },
 

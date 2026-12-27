@@ -269,19 +269,34 @@ export function handleWaterClick(
   y: number,
   nowSec: number
 ): boolean {
-  // Check if click is near any koi head -> startle!
+  // Check if click is near any koi head or mid-body -> startle smoothly away
   for (const koi of world.kois) {
     const head = koi.segments[0];
-    const dist = Math.hypot(head.x - x, head.y - y);
-    if (dist <= POND_CONFIG.startleDistancePx) {
+    const mid = koi.segments[Math.floor(koi.segments.length * 0.45)];
+    const dHead = Math.hypot(head.x - x, head.y - y);
+    const dMid = Math.hypot(mid.x - x, mid.y - y);
+
+    if (Math.min(dHead, dMid) <= POND_CONFIG.startleDistancePx) {
+      let away = Math.atan2(head.y - y, head.x - x);
+      // Avoid 180-deg flip over own spine if clicked directly ahead of the nose
+      let diff = away - koi.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      if (Math.abs(diff) > 2.2) {
+        away = koi.angle + (diff >= 0 ? 1.55 : -1.55);
+      }
+
       koi.startleUntil = nowSec + POND_CONFIG.movement.startleDurationSec;
       koi.flee = 1;
-      koi.fleeAngle = Math.atan2(head.y - y, head.x - x);
+      koi.fleeAngle = away;
       koi.motionPhase = "glide";
       koi.phaseEndsAt = nowSec + 3.5;
       koi.turnRate = 0;
       koi.kick = 1;
-      spawnRipple(world, head.x, head.y, 1.1, "water");
+      if (world.target?.koiId === koi.id) {
+        world.target = null;
+      }
+      spawnRipple(world, head.x, head.y, 1.05, "water");
       return false; // startled, not a feed
     }
   }
