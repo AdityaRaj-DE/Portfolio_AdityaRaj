@@ -10,8 +10,9 @@ import type {
 } from "@/types/pond";
 import { POND_CONFIG, PROJECT_KOI_META } from "../pondConfig";
 import {
+  buildRenderSpine,
   integrateFishSpeed,
-  updateAnatomicalSpine,
+  solveFollowTheLeaderSpine,
   updateBurstAndCoast,
   updateTurningAndFins,
 } from "./biomechanics";
@@ -82,12 +83,15 @@ export function createKoiList(
     const segLen = length / (SEGMENT_COUNT - 1);
 
     const segments: KoiSegment[] = [];
+    const renderSegments: KoiSegment[] = [];
     for (let s = 0; s < SEGMENT_COUNT; s++) {
-      segments.push({
+      const seg = {
         x: startX - Math.cos(sa) * s * segLen,
         y: startY - Math.sin(sa) * s * segLen,
         angle: sa,
-      });
+      };
+      segments.push(seg);
+      renderSegments.push({ ...seg });
     }
 
     const initialSpeedFactor = randomInRange(POND_CONFIG.movement.glideSpeedRange);
@@ -98,6 +102,7 @@ export function createKoiList(
       projectId: meta?.projectId,
       pattern,
       segments,
+      renderSegments,
       vx: Math.cos(sa) * POND_CONFIG.movement.baseSpeed * initialSpeedFactor,
       vy: Math.sin(sa) * POND_CONFIG.movement.baseSpeed * initialSpeedFactor,
       angle: sa,
@@ -113,7 +118,11 @@ export function createKoiList(
       cruiseSpeedFactor: initialSpeedFactor,
       turnRate: (Math.random() * 2 - 1) * POND_CONFIG.movement.glideDriftRateMax,
       turnStyle: turnStyles[i % turnStyles.length],
-      swimEnergy: 0.12,
+      beat: 0.5,
+      kick: 0,
+      flee: 0,
+      fleeAngle: sa,
+      swimEnergy: 0.25,
       nextKickAt: randomInRange(POND_CONFIG.biomechanics.kickIntervalRange),
       kickEndsAt: 0,
       turnCurvature: 0,
@@ -144,14 +153,14 @@ export function stepKoi(
   onEatPellet: (pellet: FoodPellet) => void
 ) {
   const head = koi.segments[0];
-  const startled = koi.startleUntil > nowSec;
+  const startled = koi.startleUntil > nowSec || koi.flee > 0.1;
 
   // 1. Primary steering intent
   let desiredAngle = koi.angle;
   let seekingFood = false;
 
-  if (startled) {
-    desiredAngle = koi.angle + koi.turnRate * dt;
+  if (koi.flee > 0.05) {
+    desiredAngle = koi.fleeAngle;
   } else {
     const foodMatch = findNearestPellet(koi, pellets);
     if (foodMatch) {
@@ -181,12 +190,12 @@ export function stepKoi(
   }
   desiredAngle = computeBoundaryAvoidance(koi, width, height, desiredAngle);
 
-  // 3. Burst-and-coast propulsion, subtle/snappy turning & side fins
+  // 3. Coupled beat/kick propulsion, turning & inverse side-fin sculling
   updateBurstAndCoast(koi, seekingFood, startled, dt, nowSec);
   const angleDiff = normalizeAngle(desiredAngle - koi.angle);
   updateTurningAndFins(koi, angleDiff, startled, seekingFood, dt, nowSec);
 
-  // 4. Thrust-driven speed integration (fast tail wiggle -> real acceleration; coast -> drag)
+  // 4. Thrust-driven speed integration
   integrateFishSpeed(koi, seekingFood, startled, calmness, dt);
   koi.depth = lerp(koi.depth, koi.targetDepth, Math.min(1, dt * 1.5));
 
@@ -202,6 +211,7 @@ export function stepKoi(
   head.y = clamp(head.y + dy, -60, height + 60);
   head.angle = koi.angle;
 
-  // 5. 3-Zone anatomical spine rig (rigid torso + flexible tail)
-  updateAnatomicalSpine(koi, dt);
+  // 5. Follow-the-leader spine chain (BEND clamp) + render-time lateral wave
+  solveFollowTheLeaderSpine(koi);
+  buildRenderSpine(koi, dt);
 }

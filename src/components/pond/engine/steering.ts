@@ -22,10 +22,7 @@ export function updateKoiMotionPhase(koi: KoiEntity, nowSec: number, dt: number)
       const sign = Math.random() < 0.5 ? -1 : 1;
       koi.turnRate = sign * randomInRange(movement.turnRateRange);
       // Sudden tail flick when initiating a turn
-      koi.swimEnergy = Math.max(
-        koi.swimEnergy,
-        POND_CONFIG.biomechanics.turnFlickEnergy
-      );
+      koi.kick = Math.max(koi.kick, POND_CONFIG.biomechanics.turnFlickEnergy);
       koi.kickEndsAt = nowSec + 0.32;
     } else {
       koi.motionPhase = "glide";
@@ -43,8 +40,8 @@ export function updateKoiMotionPhase(koi: KoiEntity, nowSec: number, dt: number)
 }
 
 /**
- * Finds the nearest active pellet within foodSeekRadiusPx, returning null
- * if no pellet is nearby.
+ * Finds the nearest active pellet within foodSeekRadiusPx, applying a claim
+ * penalty so koi spread out across scattered pellets instead of piling on one.
  */
 export function findNearestPellet(
   koi: KoiEntity,
@@ -52,19 +49,26 @@ export function findNearestPellet(
 ): { pellet: FoodPellet; dist: number } | null {
   const head = koi.segments[0];
   let best: FoodPellet | null = null;
-  let bestDist = POND_CONFIG.foodSeekRadiusPx;
+  let bestScore = POND_CONFIG.foodSeekRadiusPx;
+  let bestRawDist = 0;
 
   for (let i = 0; i < pellets.length; i++) {
     const p = pellets[i];
     if (!p.active) continue;
-    const d = Math.hypot(p.x - head.x, p.y - head.y);
-    if (d < bestDist) {
-      bestDist = d;
+    const rawDist = Math.hypot(p.x - head.x, p.y - head.y);
+    const score = rawDist + p.claim * POND_CONFIG.biomechanics.pelletClaimPenaltyPx;
+    if (score < bestScore) {
+      bestScore = score;
+      bestRawDist = rawDist;
       best = p;
     }
   }
 
-  return best ? { pellet: best, dist: bestDist } : null;
+  if (best) {
+    best.claim++;
+    return { pellet: best, dist: bestRawDist };
+  }
+  return null;
 }
 
 /**

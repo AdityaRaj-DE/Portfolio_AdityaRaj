@@ -46,8 +46,11 @@ export const POND_CONFIG: PondConfig = {
     contactCalmFactor: 0.45,
   },
 
-  // Real-life fish biomechanics: thrust/drag physics, sudden turn tail flick, continuous spine
+  // Real-life fish biomechanics: follow-the-leader BEND clamp, render-time swim wave, thrust/drag
   biomechanics: {
+    jointMaxBendRad: 0.24,
+    swimWaveAmpRatio: 0.044,
+    pelletClaimPenaltyPx: 85,
     thrustAccel: 145,
     waterDrag: 1.75,
     turnFlickEnergy: 0.68,

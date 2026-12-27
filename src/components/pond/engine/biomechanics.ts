@@ -2,15 +2,11 @@ import type { KoiEntity } from "@/types/pond";
 import { POND_CONFIG } from "../pondConfig";
 import { clamp, lerp, normalizeAngle, randomInRange } from "./math";
 
-function lerpAngle(a: number, b: number, t: number): number {
-  return normalizeAngle(a + normalizeAngle(b - a) * t);
-}
-
 /**
- * Updates burst-and-coast swimEnergy:
- * - Periodically triggers a brief tail kick so fish don't wiggle endlessly.
- * - Spikes immediately on food snap, startle, or sudden turns.
- * - Decays smoothly back to calm coasting.
+ * Coupled beat + kick + flee propulsion state:
+ * - `beat` oscillates smoothly (0.12..1.0) to create natural burst-and-coast cadence.
+ * - `kick` spikes to 1 on turns, eating, bursts, or startles, then decays exponentially.
+ * - `swimEnergy` combines `beat` and `kick` for downstream speed/tail/fin coupling.
  */
 export function updateBurstAndCoast(
   koi: KoiEntity,
@@ -21,35 +17,35 @@ export function updateBurstAndCoast(
 ) {
   const { biomechanics } = POND_CONFIG;
 
+  // Smooth natural swim beat cycle
+  koi.beat = 0.5 + 0.5 * Math.sin(nowSec * 0.55 + koi.id * 1.9);
+
   if (startled) {
-    koi.swimEnergy = 1;
-    koi.kickEndsAt = nowSec + 0.45;
+    koi.kick = 1;
+    koi.flee = Math.max(koi.flee, 0.95);
   } else if (seekingFood && nowSec >= koi.kickEndsAt) {
-    koi.swimEnergy = Math.max(koi.swimEnergy, 0.82);
+    koi.kick = Math.max(koi.kick, 0.78);
     koi.kickEndsAt = nowSec + 0.36;
-    koi.nextKickAt = nowSec + 0.58;
-  } else if (nowSec >= koi.nextKickAt && koi.cruiseSpeedFactor > 0.4) {
-    koi.swimEnergy = clamp(
-      koi.swimEnergy + biomechanics.kickEnergyBoost,
-      0,
-      1
-    );
+  } else if (nowSec >= koi.nextKickAt && koi.cruiseSpeedFactor > 0.35) {
+    koi.kick = Math.max(koi.kick, biomechanics.kickEnergyBoost);
     const kickDur = randomInRange(biomechanics.kickDurationRange);
     koi.kickEndsAt = nowSec + kickDur;
     koi.nextKickAt =
       nowSec + kickDur + randomInRange(biomechanics.kickIntervalRange);
   }
 
-  if (nowSec > koi.kickEndsAt && !startled) {
-    koi.swimEnergy *= Math.exp(-biomechanics.swimEnergyDecay * dt);
-    if (koi.swimEnergy < 0.01) koi.swimEnergy = 0;
-  }
+  koi.kick *= Math.exp(-3.2 * dt);
+  if (koi.kick < 0.01) koi.kick = 0;
+
+  koi.flee *= Math.exp(-1.35 * dt);
+  if (koi.flee < 0.01) koi.flee = 0;
+
+  koi.swimEnergy = clamp(koi.beat * 0.55 + koi.kick * 0.75 + koi.flee * 0.6, 0, 1);
 }
 
 /**
- * Integrates real forward speed from tail thrust minus hydrodynamic drag,
- * so fast tail wiggling visibly propels the fish forward and coasting slows
- * down naturally all the way to near-still hover.
+ * Integrates forward speed from coupled beat/kick thrust minus water drag.
+ * Allows near-still hovers up to controlled brisk bursts.
  */
 export function integrateFishSpeed(
   koi: KoiEntity,
@@ -61,30 +57,29 @@ export function integrateFishSpeed(
   const { movement, biomechanics } = POND_CONFIG;
 
   const calmScale = 1 - calmness * movement.contactCalmFactor;
-  const baselineSpeed =
+  const hurry =
+    (1 + 1.4 * koi.flee) *
+    (1 + 0.85 * koi.kick) *
+    (seekingFood ? movement.seekSpeedMultiplier : 1) *
+    (startled ? 1.15 : 1);
+
+  const desiredSpeed =
     movement.baseSpeed *
     calmScale *
-    (startled
-      ? movement.startleSpeedMultiplier
-      : seekingFood
-        ? movement.seekSpeedMultiplier
-        : koi.cruiseSpeedFactor);
+    koi.cruiseSpeedFactor *
+    (0.32 + 0.78 * koi.beat) *
+    hurry;
 
-  // Baseline gentle fin/cruise drive + active tail-wiggle thrust
-  const cruiseDrive = baselineSpeed * biomechanics.waterDrag;
-  const tailThrust =
-    koi.swimEnergy *
-    biomechanics.thrustAccel *
-    calmScale *
-    (startled ? 1.35 : seekingFood ? 1.15 : 1);
-
-  const accel = tailThrust + cruiseDrive - koi.speed * biomechanics.waterDrag;
+  const thrustDrive = desiredSpeed * biomechanics.waterDrag;
+  const accel = thrustDrive - koi.speed * biomechanics.waterDrag;
   koi.speed = clamp(koi.speed + accel * dt, 3, movement.maxSpeed);
 }
 
 /**
- * Computes subtle vs snappy turning dynamics, rudder curvature, and
- * independent left/right pectoral (side) fin angles.
+ * Turning & inverse side-fin sculling:
+ * - Turning triggers a brief tail kick on sudden angle changes.
+ * - Side fins scull MORE when `beat` is low (coasting/slow) and tuck when bursting.
+ * - During turns, inner fin flares to brake while outer fin sweeps.
  */
 export function updateTurningAndFins(
   koi: KoiEntity,
@@ -107,8 +102,7 @@ export function updateTurningAndFins(
   ) {
     if (nowSec > koi.snappyTurnUntil) {
       koi.snappyTurnUntil = nowSec + biomechanics.snappyTurnDurationSec;
-      koi.swimEnergy = Math.max(koi.swimEnergy, biomechanics.turnFlickEnergy);
-      koi.kickEndsAt = Math.max(koi.kickEndsAt, nowSec + 0.3);
+      koi.kick = Math.max(koi.kick, biomechanics.turnFlickEnergy);
     }
   }
 
@@ -130,90 +124,123 @@ export function updateTurningAndFins(
   const clampedTurn = clamp(angleDiff, -maxTurn * dt, maxTurn * dt);
   koi.angle = normalizeAngle(koi.angle + clampedTurn);
 
-  // Smooth continuous body curvature for turning (no sudden block kinks)
   const angularVel = clampedTurn / Math.max(0.001, dt);
-  const targetCurvature = clamp(angularVel * (isSnappy ? 0.35 : 0.22), -0.65, 0.65);
+  const targetCurvature = clamp(angularVel * 0.28, -0.55, 0.55);
   koi.turnCurvature = lerp(
     koi.turnCurvature,
     targetCurvature,
     Math.min(1, dt * (isSnappy ? 10 : 5))
   );
 
-  // Side (pectoral) fin kinematics coupled to speed, swimEnergy, and turning
-  const speedRatio = clamp(koi.speed / movement.maxSpeed, 0, 1);
-  const baseRestAngle = lerp(1.02, 1.38, Math.max(koi.swimEnergy, speedRatio * 0.7));
-  const featherRate = 1.4 + (koi.swimEnergy + speedRatio * 0.5) * 6.0;
-  const featherAmp = lerp(0.08, 0.22, Math.max(koi.swimEnergy, speedRatio * 0.6));
-  const leftFeather = Math.sin(koi.phase * 0.75) * featherAmp;
-  const rightFeather = Math.sin(koi.phase * 0.75 + 0.35) * featherAmp;
+  // Inverse sculling: fins scull gently more while slow/coasting, tuck during fast kicks
+  const scull = 0.18 * (1 - koi.beat) * Math.sin(koi.phase * 0.5);
+  const bank = clamp(koi.turnCurvature * 0.65, -0.35, 0.35);
+  const baseRest = lerp(1.02, 1.36, clamp(koi.beat * 0.5 + koi.kick * 0.6, 0, 1));
 
-  const turnBrake = clamp(koi.turnCurvature * 1.15, -0.45, 0.45);
   koi.leftFinAngle = lerp(
     koi.leftFinAngle,
-    baseRestAngle - turnBrake + leftFeather,
-    Math.min(1, dt * featherRate)
+    baseRest + scull - bank,
+    Math.min(1, dt * 6)
   );
   koi.rightFinAngle = lerp(
     koi.rightFinAngle,
-    baseRestAngle + turnBrake + rightFeather,
-    Math.min(1, dt * featherRate)
+    baseRest - scull + bank,
+    Math.min(1, dt * 6)
   );
 
   return clampedTurn;
 }
 
 /**
- * Unified Continuous Smooth Spine Rig (eliminates "three-block" kinking):
- * - No hard threshold split; stiffness tapers smoothly from head to tail.
- * - Turning creates one continuous C-curve across the body.
- * - Tail wiggle frequency & amplitude depend directly on speed, swimEnergy, and turn rate.
+ * Follow-the-leader spine chain with joint angle clamping (`jointMaxBendRad`):
+ * Each segment stays at its previous world position and trails the one ahead of it,
+ * clamped to max joint bend so turns curl smoothly into a C-curve without 3-block kinks.
  */
-export function updateAnatomicalSpine(koi: KoiEntity, dt: number) {
-  const { movement, biomechanics } = POND_CONFIG;
+export function solveFollowTheLeaderSpine(koi: KoiEntity) {
   const segs = koi.segments;
   const segLen = koi.length / (segs.length - 1);
+  const maxBend = POND_CONFIG.biomechanics.jointMaxBendRad;
+
+  let bx = -Math.cos(koi.angle);
+  let by = -Math.sin(koi.angle);
+
+  for (let j = 1; j < segs.length; j++) {
+    const prev = segs[j - 1];
+    const curr = segs[j];
+
+    let vx = curr.x - prev.x;
+    let vy = curr.y - prev.y;
+    const d = Math.hypot(vx, vy) || 1;
+    vx /= d;
+    vy /= d;
+
+    // Clamp relative joint bend angle so the spine never kinks or folds
+    const bend = Math.atan2(bx * vy - by * vx, bx * vx + by * vy);
+    if (Math.abs(bend) > maxBend) {
+      const clamped = Math.sign(bend) * maxBend;
+      const c = Math.cos(clamped);
+      const s = Math.sin(clamped);
+      const nx = bx * c - by * s;
+      const ny = bx * s + by * c;
+      vx = nx;
+      vy = ny;
+    }
+
+    curr.x = prev.x + vx * segLen;
+    curr.y = prev.y + vy * segLen;
+    curr.angle = Math.atan2(-vy, -vx);
+
+    bx = vx;
+    by = vy;
+  }
+}
+
+/**
+ * Applies the traveling lateral swim wave ONLY to `renderSegments`,
+ * keeping the physical follow-the-leader spine clean and kink-free.
+ */
+export function buildRenderSpine(koi: KoiEntity, dt: number) {
+  const { movement, biomechanics } = POND_CONFIG;
+  const segs = koi.segments;
+  const rSegs = koi.renderSegments;
+  const n = segs.length;
 
   const speedRatio = clamp(koi.speed / movement.maxSpeed, 0, 1);
-  const activeDrive = clamp(
-    koi.swimEnergy * 0.75 + speedRatio * 0.45 + Math.abs(koi.turnCurvature) * 0.35,
-    0,
-    1
-  );
+  koi.phase += dt * (2.2 + 5.2 * koi.beat + 3.5 * speedRatio) * (1 + 0.65 * koi.kick);
 
-  // Tail beat frequency scales with actual fish movement & burst energy
-  const waveSpeed = 1.2 + activeDrive * 13.5;
-  koi.phase += dt * waveSpeed;
+  const swim = clamp(0.18 + 0.72 * koi.beat + 0.55 * koi.kick, 0.12, 1.35);
 
-  const tailWaveAmp = lerp(
-    biomechanics.coastTailAmplitude,
-    biomechanics.burstTailAmplitude,
-    activeDrive
-  );
+  for (let i = 0; i < n; i++) {
+    const s = i / (n - 1);
+    const a = Math.max(0, i - 1);
+    const b = Math.min(n - 1, i + 1);
+    let tx = segs[a].x - segs[b].x;
+    let ty = segs[a].y - segs[b].y;
+    const tl = Math.hypot(tx, ty) || 1;
+    tx /= tl;
+    ty /= tl;
 
-  for (let s = 1; s < segs.length; s++) {
-    const u = s / (segs.length - 1);
-    const prev = segs[s - 1];
-    const curr = segs[s];
+    const off =
+      koi.length *
+      biomechanics.swimWaveAmpRatio *
+      (0.04 + 0.96 * Math.pow(s, 2.2)) *
+      swim *
+      Math.sin(koi.phase - s * 4.6);
 
-    const followAngle = Math.atan2(prev.y - curr.y, prev.x - curr.x);
-
-    // Smooth continuous stiffness curve: firm at head, supple toward tail
-    const headStiffness = Math.pow(1 - u, 1.6) * 0.55;
-    const baseAngle = lerpAngle(followAngle, prev.angle, headStiffness);
-
-    // Single smooth C-curve across the body during turns (zero kinks)
-    const bodyCurve = koi.turnCurvature * Math.sin(u * Math.PI) * 0.22;
-
-    // Tail propulsion wave grows smoothly toward the tail
-    const tailWave =
-      Math.sin(koi.phase - u * 3.8) * tailWaveAmp * Math.pow(u, 1.85);
-
-    const finalAngle = normalizeAngle(baseAngle + bodyCurve + tailWave);
-    curr.angle = finalAngle;
-    curr.x = prev.x - Math.cos(finalAngle) * segLen;
-    curr.y = prev.y - Math.sin(finalAngle) * segLen;
+    rSegs[i].x = segs[i].x - ty * off;
+    rSegs[i].y = segs[i].y + tx * off;
+    rSegs[i].angle = segs[i].angle;
   }
 
+  // Recompute smooth tangent angles on renderSegments
+  for (let i = 0; i < n - 1; i++) {
+    rSegs[i].angle = Math.atan2(
+      rSegs[i].y - rSegs[i + 1].y,
+      rSegs[i].x - rSegs[i + 1].x
+    );
+  }
+  rSegs[n - 1].angle = rSegs[n - 2].angle;
+
   koi.tailAngleOffset =
-    koi.turnCurvature * 0.45 + Math.sin(koi.phase - 4.0) * tailWaveAmp * 1.15;
+    0.04 * swim * Math.sin(koi.phase - 4.6) * 4.0 + koi.turnCurvature * 0.28;
 }

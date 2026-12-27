@@ -239,7 +239,7 @@ function sampleSpineAt(
   koi: KoiEntity,
   u: number
 ): { x: number; y: number; angle: number } {
-  const segs = koi.segments;
+  const segs = koi.renderSegments;
   const maxIdx = segs.length - 1;
   const f = Math.max(0, Math.min(maxIdx, u * maxIdx));
   const i0 = Math.floor(f);
@@ -297,7 +297,7 @@ function drawAsciiKoi(
   const cell = koi.depth > 0.45 ? 6 : 5;
   const maxHalfWidth = koi.length * POND_CONFIG.size.widthRatio * scale;
 
-  const segs = koi.segments;
+  const segs = koi.renderSegments;
   const head = segs[0];
   const shoulder = segs[4];
   const pelvic = segs[8];

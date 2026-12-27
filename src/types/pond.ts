@@ -39,6 +39,7 @@ export interface KoiEntity {
   projectId?: SimulationId;
   pattern: KoiPattern;
   segments: KoiSegment[];
+  renderSegments: KoiSegment[];
   vx: number;
   vy: number;
   angle: number;
@@ -54,6 +55,10 @@ export interface KoiEntity {
   cruiseSpeedFactor: number;
   turnRate: number;
   turnStyle: KoiTurnStyle;
+  beat: number; // 0..1 coupled swim beat
+  kick: number; // 0..1 decaying burst impulse
+  flee: number; // 0..1 startle flee intensity
+  fleeAngle: number;
   swimEnergy: number; // 0 = calm coast, 1 = active tail burst
   nextKickAt: number;
   kickEndsAt: number;
@@ -75,6 +80,7 @@ export interface FoodPellet {
   radius: number;
   age: number;
   maxAge: number;
+  claim: number;
 }
 
 export interface Ripple {
@@ -202,6 +208,9 @@ export interface KoiSpatialConfig {
 }
 
 export interface KoiBiomechanicsConfig {
+  jointMaxBendRad: number;
+  swimWaveAmpRatio: number;
+  pelletClaimPenaltyPx: number;
   thrustAccel: number;
   waterDrag: number;
   turnFlickEnergy: number;

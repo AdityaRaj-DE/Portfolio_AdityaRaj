@@ -83,6 +83,7 @@ export function createPondWorld(width: number, height: number): PondWorld {
       radius: 3.2,
       age: 0,
       maxAge: POND_CONFIG.pelletLifetimeSec,
+      claim: 0,
     })
   );
 
@@ -162,9 +163,14 @@ export function resizePondWorld(
   for (let i = 0; i < world.kois.length; i++) {
     const koi = world.kois[i];
     koi.length = computeKoiLength(width, height, koi.sizeFactor);
-    for (const seg of koi.segments) {
+    for (let s = 0; s < koi.segments.length; s++) {
+      const seg = koi.segments[s];
       seg.x = Math.max(20, Math.min(width - 20, seg.x * sx));
       seg.y = Math.max(20, Math.min(height - 20, seg.y * sy));
+      if (koi.renderSegments[s]) {
+        koi.renderSegments[s].x = seg.x;
+        koi.renderSegments[s].y = seg.y;
+      }
     }
   }
 
@@ -219,6 +225,7 @@ export function dropFood(world: PondWorld, x: number, y: number) {
     p.radius = 3.2;
     p.age = 0;
     p.maxAge = POND_CONFIG.pelletLifetimeSec;
+    p.claim = 0;
     dropped++;
   }
   spawnRipple(world, x, y, 0.95, "water");
@@ -236,7 +243,9 @@ export function handleWaterClick(
     const dist = Math.hypot(head.x - x, head.y - y);
     if (dist <= POND_CONFIG.startleDistancePx) {
       koi.startleUntil = nowSec + POND_CONFIG.movement.startleDurationSec;
-      koi.angle = Math.atan2(head.y - y, head.x - x);
+      koi.flee = 1;
+      koi.fleeAngle = Math.atan2(head.y - y, head.x - x);
+      koi.kick = 1;
       koi.turnRate = 0;
       spawnRipple(world, head.x, head.y, 1.1, "water");
       return false; // startled, not a feed
@@ -414,6 +423,7 @@ export function stepPondWorld(
 
   for (const p of world.pellets) {
     if (!p.active) continue;
+    p.claim = 0;
     p.age += dt;
     if (p.age >= p.maxAge) {
       p.active = false;
@@ -449,6 +459,7 @@ export function stepPondWorld(
       world.calmness,
       (pellet) => {
         pellet.active = false;
+        koi.kick = 1;
         spawnRipple(world, pellet.x, pellet.y, 0.55, "water");
       }
     );
