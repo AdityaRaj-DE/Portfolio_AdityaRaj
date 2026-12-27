@@ -224,6 +224,18 @@ export interface KoiMovementConfig {
   contactCalmFactor: number;
 }
 
+export interface FoliageGenConfig {
+  desktopScale: number;
+  mobileScale: number;
+  cornerBoulderRadiusRange: NumericRange;
+  cornerBushRadiusRange: NumericRange;
+  flankRadiusRange: NumericRange;
+  bankElementRadiusRange: NumericRange;
+  desktopSideBankCountRange: NumericRange;
+  mobileCapCountRange: NumericRange;
+  positionJitter: number;
+}
+
 export interface KoiSpatialConfig {
   separationLengthFactor: number;
   separationStrength: number;

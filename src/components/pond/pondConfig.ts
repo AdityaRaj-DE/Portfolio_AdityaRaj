@@ -1,4 +1,4 @@
-import type { KoiPattern, PondConfig } from "@/types/pond";
+import type { FoliageGenConfig, KoiPattern, PondConfig } from "@/types/pond";
 import type { SimulationId } from "@/types/portfolio";
 
 /**
@@ -202,6 +202,18 @@ export const FOLIAGE_PALETTES = {
     blossom: "#e6efe0",
   },
 } as const;
+
+export const FOLIAGE_GEN_CONFIG: FoliageGenConfig = {
+  desktopScale: 1.16,
+  mobileScale: 0.6,
+  cornerBoulderRadiusRange: { min: 0.14, max: 0.185 },
+  cornerBushRadiusRange: { min: 0.11, max: 0.155 },
+  flankRadiusRange: { min: 0.045, max: 0.09 },
+  bankElementRadiusRange: { min: 0.04, max: 0.125 },
+  desktopSideBankCountRange: { min: 4, max: 6 },
+  mobileCapCountRange: { min: 3, max: 4 },
+  positionJitter: 0.028,
+};
 
 export const FOLIAGE_LAYOUT: Array<{
   id: string;

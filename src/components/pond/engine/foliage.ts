@@ -1,5 +1,14 @@
-import type { PondObstacle, PondObstacleVariant } from "@/types/pond";
-import { FOLIAGE_LAYOUT, FOLIAGE_PALETTES, POND_CONFIG } from "../pondConfig";
+import type {
+  PondObstacle,
+  PondObstacleKind,
+  PondObstacleVariant,
+} from "@/types/pond";
+import {
+  FOLIAGE_GEN_CONFIG,
+  FOLIAGE_PALETTES,
+  POND_CONFIG,
+} from "../pondConfig";
+import { clamp, randomInRange } from "./math";
 
 const ROCK_GLYPHS = ["@", "#", "%", "=", "+", "*", ":", "."] as const;
 const SLATE_GLYPHS = ["=", "-", "_", "#", ":", ".", "+", "="] as const;
@@ -244,37 +253,184 @@ function getObstacleSprite(obs: PondObstacle): HTMLCanvasElement {
   return sprite;
 }
 
+const ROCK_VARIANTS: Array<Extract<PondObstacleVariant, "boulder" | "slate" | "mossy">> = [
+  "boulder",
+  "slate",
+  "mossy",
+];
+const BUSH_VARIANTS: Array<
+  Extract<PondObstacleVariant, "canopy" | "fern" | "reed" | "moss-shrub">
+> = ["canopy", "fern", "reed", "moss-shrub"];
+
+function pickRandom<T>(arr: readonly T[]): T {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function makeSeed(): number {
+  return Math.floor(10 + Math.random() * 9000);
+}
+
 export function createPondObstacles(
   width: number,
   height: number
 ): PondObstacle[] {
   const isMobile = width < POND_CONFIG.mobileBreakpoint;
-  const scale = isMobile ? 0.6 : 1.14;
+  const scale = isMobile
+    ? FOLIAGE_GEN_CONFIG.mobileScale
+    : FOLIAGE_GEN_CONFIG.desktopScale;
   const minDim = Math.min(width, height);
+  const jitter = FOLIAGE_GEN_CONFIG.positionJitter;
+  const obstacles: PondObstacle[] = [];
 
-  return FOLIAGE_LAYOUT.filter((spec) =>
-    isMobile ? spec.scope !== "desktop" : spec.scope !== "mobile"
-  ).map((spec, idx) => ({
-    id: spec.id,
-    kind: spec.kind,
-    variant: spec.variant,
-    nx: spec.nx,
-    ny: spec.ny,
-    rRatio: spec.rRatio,
-    x: spec.nx * width,
-    y: spec.ny * height,
-    radius: Math.max(20, spec.rRatio * minDim * scale),
-    seed: spec.seed,
-    swayPhase: idx * 1.15,
-  }));
+  const pushObs = (
+    id: string,
+    kind: PondObstacleKind,
+    variant: PondObstacleVariant,
+    nx: number,
+    ny: number,
+    rRatio: number
+  ) => {
+    const cx = clamp(nx, 0, 1);
+    const cy = clamp(ny, 0, 1);
+    obstacles.push({
+      id,
+      kind,
+      variant,
+      nx: cx,
+      ny: cy,
+      rRatio,
+      x: cx * width,
+      y: cy * height,
+      radius: Math.max(20, rRatio * minDim * scale),
+      seed: makeSeed(),
+      swayPhase: obstacles.length * 1.15,
+    });
+  };
+
+  // 1. Seal all 4 corners so no water peeks behind corners
+  const corners: Array<{ cx: number; cy: number; sx: number; sy: number; tag: string }> = [
+    { cx: 0.02, cy: 0.03, sx: 1, sy: 1, tag: "tl" },
+    { cx: 0.98, cy: 0.03, sx: -1, sy: 1, tag: "tr" },
+    { cx: 0.98, cy: 0.97, sx: -1, sy: -1, tag: "br" },
+    { cx: 0.02, cy: 0.97, sx: 1, sy: -1, tag: "bl" },
+  ];
+
+  for (const c of corners) {
+    // Primary corner boulder sealing the corner
+    pushObs(
+      `corner-rock-${c.tag}`,
+      "rock",
+      pickRandom(ROCK_VARIANTS),
+      c.cx + (Math.random() - 0.5) * 0.02,
+      c.cy + (Math.random() - 0.5) * 0.02,
+      randomInRange(FOLIAGE_GEN_CONFIG.cornerBoulderRadiusRange)
+    );
+
+    // Overlapping corner canopy/bush fanning inward slightly
+    pushObs(
+      `corner-bush-${c.tag}`,
+      "bush",
+      Math.random() < 0.7 ? "canopy" : pickRandom(BUSH_VARIANTS),
+      c.cx + c.sx * (0.04 + Math.random() * 0.05),
+      c.cy + c.sy * (0.03 + Math.random() * 0.06),
+      randomInRange(FOLIAGE_GEN_CONFIG.cornerBushRadiusRange)
+    );
+
+    // 2 random flanking elements curving along the corner arc to form an oval edge
+    for (let f = 0; f < 2; f++) {
+      const isHoriz = f === 0;
+      const kind: PondObstacleKind = Math.random() < 0.45 ? "rock" : "bush";
+      const variant = kind === "rock" ? pickRandom(ROCK_VARIANTS) : pickRandom(BUSH_VARIANTS);
+      const along = 0.11 + Math.random() * 0.09;
+      const inward = 0.01 + Math.random() * 0.035;
+      pushObs(
+        `flank-${c.tag}-${f}`,
+        kind,
+        variant,
+        c.cx + c.sx * (isHoriz ? along : inward),
+        c.cy + c.sy * (isHoriz ? inward : along),
+        randomInRange(FOLIAGE_GEN_CONFIG.flankRadiusRange)
+      );
+    }
+  }
+
+  // 2. Organic oval banks:
+  //    Desktop -> left & right banks (middle-top & middle-bottom stay open)
+  //    Mobile  -> top & bottom caps (side-middles stay open)
+  if (!isMobile) {
+    const countPerSide = Math.round(
+      randomInRange(FOLIAGE_GEN_CONFIG.desktopSideBankCountRange)
+    );
+    for (const sideX of [0.02, 0.98]) {
+      for (let i = 0; i < countPerSide; i++) {
+        const t = (i + 0.5) / countPerSide;
+        const ny = 0.25 + t * 0.5 + (Math.random() * 2 - 1) * jitter;
+        const nx = sideX + (sideX < 0.5 ? 1 : -1) * (Math.random() * 0.03);
+        const kind: PondObstacleKind = Math.random() < 0.48 ? "rock" : "bush";
+        const variant =
+          kind === "rock" ? pickRandom(ROCK_VARIANTS) : pickRandom(BUSH_VARIANTS);
+        pushObs(
+          `side-${sideX < 0.5 ? "l" : "r"}-${i}`,
+          kind,
+          variant,
+          nx,
+          ny,
+          randomInRange(FOLIAGE_GEN_CONFIG.bankElementRadiusRange)
+        );
+      }
+    }
+  } else {
+    const countPerCap = Math.round(
+      randomInRange(FOLIAGE_GEN_CONFIG.mobileCapCountRange)
+    );
+    for (const capY of [0.02, 0.98]) {
+      for (let i = 0; i < countPerCap; i++) {
+        const t = (i + 0.5) / countPerCap;
+        const nx = 0.3 + t * 0.4 + (Math.random() * 2 - 1) * jitter;
+        const ny = capY + (capY < 0.5 ? 1 : -1) * (Math.random() * 0.02);
+        const kind: PondObstacleKind = Math.random() < 0.45 ? "rock" : "bush";
+        const variant =
+          kind === "rock" ? pickRandom(ROCK_VARIANTS) : pickRandom(BUSH_VARIANTS);
+        pushObs(
+          `cap-${capY < 0.5 ? "t" : "b"}-${i}`,
+          kind,
+          variant,
+          nx,
+          ny,
+          randomInRange(FOLIAGE_GEN_CONFIG.bankElementRadiusRange)
+        );
+      }
+    }
+  }
+
+  return obstacles;
 }
+
+let lastWasMobile: boolean | null = null;
 
 export function resizePondObstacles(
   obstacles: PondObstacle[],
   width: number,
   height: number
 ): PondObstacle[] {
-  return createPondObstacles(width, height);
+  const isMobile = width < POND_CONFIG.mobileBreakpoint;
+  if (lastWasMobile !== null && lastWasMobile !== isMobile) {
+    lastWasMobile = isMobile;
+    return createPondObstacles(width, height);
+  }
+  lastWasMobile = isMobile;
+
+  const scale = isMobile
+    ? FOLIAGE_GEN_CONFIG.mobileScale
+    : FOLIAGE_GEN_CONFIG.desktopScale;
+  const minDim = Math.min(width, height);
+
+  for (const obs of obstacles) {
+    obs.x = obs.nx * width;
+    obs.y = obs.ny * height;
+    obs.radius = Math.max(20, obs.rRatio * minDim * scale);
+  }
+  return obstacles;
 }
 
 export function drawPondFoliage(
