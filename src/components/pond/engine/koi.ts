@@ -56,7 +56,8 @@ export function computeKoiLength(
 export function createKoiList(
   count: number,
   width: number,
-  height: number
+  height: number,
+  obstacles: PondObstacle[] = []
 ): KoiEntity[] {
   const ambientPatterns: KoiPattern[] = ["kohaku", "sanke", "yamabuki"];
   const turnStyles: KoiTurnStyle[] = ["subtle-arc", "balanced", "snappy"];
@@ -68,18 +69,21 @@ export function createKoiList(
       ? meta.pattern
       : ambientPatterns[i % ambientPatterns.length];
 
-    // Random spawn position & heading on every refresh, with soft spacing
-    let startX = width * (0.14 + Math.random() * 0.72);
-    let startY = height * (0.14 + Math.random() * 0.72);
-    for (let attempt = 0; attempt < 8; attempt++) {
-      const tooClose = kois.some(
+    // Random spawn position in open water away from other koi and rocks/bushes
+    let startX = width * (0.2 + Math.random() * 0.6);
+    let startY = height * (0.2 + Math.random() * 0.6);
+    for (let attempt = 0; attempt < 14; attempt++) {
+      const tooCloseToKoi = kois.some(
         (other) =>
           Math.hypot(other.segments[0].x - startX, other.segments[0].y - startY) <
-          130
+          120
       );
-      if (!tooClose) break;
-      startX = width * (0.14 + Math.random() * 0.72);
-      startY = height * (0.14 + Math.random() * 0.72);
+      const insideObstacle = obstacles.some(
+        (obs) => Math.hypot(obs.x - startX, obs.y - startY) < obs.radius + 32
+      );
+      if (!tooCloseToKoi && !insideObstacle) break;
+      startX = width * (0.2 + Math.random() * 0.6);
+      startY = height * (0.2 + Math.random() * 0.6);
     }
     const sa = Math.random() * Math.PI * 2;
 
@@ -169,11 +173,12 @@ export function stepKoi(
   const head = koi.segments[0];
   const startled = koi.startleUntil > nowSec || koi.flee > 0.1;
 
-  // 1. Primary steering intent
+  // 1. Primary steering intent (only steer toward fleeAngle during initial 0.45s dart,
+  //    then let normal obstacle/boundary steering guide the fish smoothly into open water)
   let desiredAngle = koi.angle;
   let seekingFood = false;
 
-  if (koi.flee > 0.05) {
+  if (koi.flee > 0.55) {
     desiredAngle = koi.fleeAngle;
   } else {
     const foodMatch = findNearestPellet(koi, pellets);
@@ -223,12 +228,12 @@ export function stepKoi(
     dy += current.vy * dt;
   }
 
-  head.x = clamp(head.x + dx, -60, width + 60);
-  head.y = clamp(head.y + dy, -60, height + 60);
+  head.x = clamp(head.x + dx, 16, width - 16);
+  head.y = clamp(head.y + dy, 16, height - 16);
   head.angle = koi.angle;
 
   // Hard wall enforcement so koi never swim on top of rocks or bushes
-  resolveObstacleCollisions(koi, obstacles);
+  resolveObstacleCollisions(koi, obstacles, width, height);
 
   // 5. Follow-the-leader spine chain (BEND clamp) + render-time lateral wave
   solveFollowTheLeaderSpine(koi);

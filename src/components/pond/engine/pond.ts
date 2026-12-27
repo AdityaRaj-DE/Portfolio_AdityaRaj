@@ -131,15 +131,17 @@ export function createPondWorld(width: number, height: number): PondWorld {
     phase: i * 0.8,
   }));
 
+  const obstacles = createPondObstacles(width, height);
+
   return {
     width,
     height,
     isMobile,
-    kois: createKoiList(koiCount, width, height),
+    kois: createKoiList(koiCount, width, height, obstacles),
     pellets,
     ripples,
     pads: createPadPool(width, height),
-    obstacles: createPondObstacles(width, height),
+    obstacles,
     patches,
     bubbles,
     specks,
@@ -275,8 +277,10 @@ export function handleWaterClick(
       koi.startleUntil = nowSec + POND_CONFIG.movement.startleDurationSec;
       koi.flee = 1;
       koi.fleeAngle = Math.atan2(head.y - y, head.x - x);
-      koi.kick = 1;
+      koi.motionPhase = "glide";
+      koi.phaseEndsAt = nowSec + 3.5;
       koi.turnRate = 0;
+      koi.kick = 1;
       spawnRipple(world, head.x, head.y, 1.1, "water");
       return false; // startled, not a feed
     }
