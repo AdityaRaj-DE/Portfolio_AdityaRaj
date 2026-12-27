@@ -47,6 +47,7 @@ export interface KoiEntity {
   targetSpeed: number;
   depth: number; // 0 = shallow (bright), 1 = deep (dim/teal)
   targetDepth: number;
+  baseDepth: number;
   length: number;
   sizeFactor: number;
   phase: number;

@@ -179,26 +179,33 @@ function drawAsciiKoi(
   const pelvic = segs[8];
   const tail = segs[segs.length - 1];
 
-  // 1. Soft pond-floor shadow (subtle ASCII dots offset down-right)
+  // 1. Depth-aware shadow (shallow koi cast a wider/farther shadow onto deeper koi & pond floor)
+  const heightAboveFloor = 1 - koi.depth; // 1 = near surface, 0.25 = near floor
+  const shadowOffsetX = 6 + heightAboveFloor * 22;
+  const shadowOffsetY = 8 + heightAboveFloor * 28;
+  const shadowAlpha = 0.24 + heightAboveFloor * 0.24;
+
   ctx.save();
-  ctx.globalAlpha = alpha * 0.22;
   ctx.fillStyle = "#01090b";
   ctx.font = `${cell + 1}px monospace`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  for (let i = 0; i < 24; i++) {
-    const u = i / 23;
+  for (let i = 0; i < 28; i++) {
+    const u = i / 27;
     const pt = sampleSpineAt(koi, u);
     const hw = getBodyWidthAt(u, maxHalfWidth);
     const px = -Math.sin(pt.angle);
     const py = Math.cos(pt.angle);
-    const sx = pt.x + 11 + koi.depth * 6;
-    const sy = pt.y + 15 + koi.depth * 8;
-    const steps = Math.max(1, Math.round(hw / (cell * 1.1)));
+    const sx = pt.x + shadowOffsetX;
+    const sy = pt.y + shadowOffsetY;
+    const steps = Math.max(1, Math.round(hw / cell));
     for (let k = -steps; k <= steps; k++) {
       const gx = Math.round((sx + px * k * cell) / cell) * cell;
       const gy = Math.round((sy + py * k * cell) / cell) * cell;
-      ctx.fillText(".", gx, gy);
+      ctx.globalAlpha = shadowAlpha * 0.55;
+      ctx.fillRect(gx - cell * 0.46, gy - cell * 0.46, cell * 0.92, cell * 0.92);
+      ctx.globalAlpha = shadowAlpha;
+      ctx.fillText(Math.abs(k) < steps * 0.5 ? ":" : ".", gx, gy);
     }
   }
   ctx.restore();

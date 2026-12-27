@@ -350,7 +350,7 @@ function updateMoodTargets(
     } else if (mood === "work") {
       const idx = DOMAINS.findIndex((d) => d.id === snapshot.activeDomain);
       const pad = world.pads[Math.max(0, idx)];
-      koi.targetDepth = koi.id < 3 ? 0.12 : 0.48;
+      koi.targetDepth = koi.baseDepth;
       if (
         pad &&
         koi.id === 0 &&
@@ -364,7 +364,7 @@ function updateMoodTargets(
         };
       }
     } else if (mood === "contact") {
-      koi.targetDepth = 0.2 + (koi.id % 3) * 0.14;
+      koi.targetDepth = Math.min(0.75, koi.baseDepth + 0.12);
       if (!world.target || world.target.expiresAt <= nowSec) {
         world.target = {
           x: width * 0.72,
@@ -373,7 +373,7 @@ function updateMoodTargets(
         };
       }
     } else {
-      koi.targetDepth = 0.08 + (koi.id % 3) * 0.22;
+      koi.targetDepth = koi.baseDepth;
     }
   }
 }

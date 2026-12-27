@@ -97,6 +97,13 @@ export function createKoiList(
     }
 
     const initialSpeedFactor = randomInRange(POND_CONFIG.movement.glideSpeedRange);
+    // Randomize depth so some koi swim near the surface and some deeper
+    const baseDepth =
+      i === 0
+        ? 0.05 + Math.random() * 0.1
+        : i === count - 1
+          ? 0.52 + Math.random() * 0.2
+          : 0.06 + Math.random() * 0.64;
 
     kois.push({
       id: i,
@@ -110,8 +117,9 @@ export function createKoiList(
       angle: sa,
       speed: POND_CONFIG.movement.baseSpeed * initialSpeedFactor,
       targetSpeed: POND_CONFIG.movement.baseSpeed * initialSpeedFactor,
-      depth: 0.08 + (i % 3) * 0.18,
-      targetDepth: 0.08 + (i % 3) * 0.18,
+      depth: baseDepth,
+      targetDepth: baseDepth,
+      baseDepth,
       length,
       sizeFactor,
       phase: i * 1.9,
@@ -197,9 +205,10 @@ export function stepKoi(
   const angleDiff = normalizeAngle(desiredAngle - koi.angle);
   updateTurningAndFins(koi, angleDiff, startled, seekingFood, dt, nowSec);
 
-  // 4. Thrust-driven speed integration
+  // 4. Thrust-driven speed integration & surface-rise when eating
   integrateFishSpeed(koi, seekingFood, startled, calmness, dt);
-  koi.depth = lerp(koi.depth, koi.targetDepth, Math.min(1, dt * 1.5));
+  const desiredDepth = seekingFood ? 0.04 : koi.targetDepth;
+  koi.depth = lerp(koi.depth, desiredDepth, Math.min(1, dt * 1.8));
 
   // Move head (+ water current drift if active)
   let dx = Math.cos(koi.angle) * koi.speed * dt;
