@@ -78,6 +78,92 @@ body {
   background: transparent;
 }
 
+@keyframes padFloat {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translate(-50%, -50%) translateY(-5px) rotate(1.2deg);
+  }
+}
+
+.ascii-lilypad {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle at 38% 34%,
+    rgba(112, 174, 104, 0.32),
+    rgba(48, 102, 62, 0.42) 62%,
+    rgba(20, 52, 36, 0.58) 100%
+  );
+  border: 1px dashed rgba(152, 206, 132, 0.45);
+  box-shadow:
+    0 10px 24px rgba(2, 12, 14, 0.55),
+    inset 0 0 14px rgba(152, 206, 132, 0.14);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  transition:
+    opacity 520ms var(--ease-calm),
+    transform 520ms var(--ease-calm),
+    border-color 220ms var(--ease-calm),
+    box-shadow 220ms var(--ease-calm);
+}
+
+.ascii-lilypad-visible {
+  animation: padFloat 6.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ascii-lilypad-visible {
+    animation: none;
+  }
+}
+
+.ascii-lilypad-active {
+  border-color: rgba(242, 107, 46, 0.78);
+  box-shadow:
+    0 10px 28px rgba(2, 12, 14, 0.65),
+    inset 0 0 18px rgba(242, 107, 46, 0.22);
+}
+
+/* Organic open-water slots for skill lily pads (desktop + mobile safe) */
+.pad-slot-0 { left: 22%; top: 22%; transition-delay: 40ms; }
+.pad-slot-1 { left: 76%; top: 21%; transition-delay: 90ms; }
+.pad-slot-2 { left: 16%; top: 44%; transition-delay: 140ms; }
+.pad-slot-3 { left: 83%; top: 42%; transition-delay: 190ms; }
+.pad-slot-4 { left: 20%; top: 68%; transition-delay: 240ms; }
+.pad-slot-5 { left: 78%; top: 66%; transition-delay: 290ms; }
+.pad-slot-6 { left: 36%; top: 17%; transition-delay: 340ms; }
+.pad-slot-7 { left: 63%; top: 18%; transition-delay: 390ms; }
+.pad-slot-8 { left: 35%; top: 79%; transition-delay: 440ms; }
+.pad-slot-9 { left: 64%; top: 78%; transition-delay: 490ms; }
+
+/* Organic open-water slots for the 4 project lily pads */
+.project-slot-0 { left: 22%; top: 24%; transition-delay: 60ms; }
+.project-slot-1 { left: 77%; top: 24%; transition-delay: 140ms; }
+.project-slot-2 { left: 21%; top: 74%; transition-delay: 220ms; }
+.project-slot-3 { left: 78%; top: 74%; transition-delay: 300ms; }
+
+@media (max-width: 767px) {
+  .pad-slot-0 { left: 24%; top: 16%; }
+  .pad-slot-1 { left: 75%; top: 16%; }
+  .pad-slot-2 { left: 20%; top: 28%; }
+  .pad-slot-3 { left: 80%; top: 28%; }
+  .pad-slot-4 { left: 20%; top: 73%; }
+  .pad-slot-5 { left: 80%; top: 73%; }
+  .pad-slot-6 { left: 48%; top: 12%; }
+  .pad-slot-7 { left: 48%; top: 86%; }
+  .pad-slot-8 { left: 26%; top: 83%; }
+  .pad-slot-9 { left: 74%; top: 83%; }
+
+  .project-slot-0 { left: 27%; top: 18%; }
+  .project-slot-1 { left: 73%; top: 18%; }
+  .project-slot-2 { left: 27%; top: 80%; }
+  .project-slot-3 { left: 73%; top: 80%; }
+}
+
 .scroll-progress::-webkit-progress-value {
   background-color: var(--emerald);
 }

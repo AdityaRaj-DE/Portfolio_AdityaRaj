@@ -3,14 +3,15 @@
 # start_local.sh — Portfolio Aditya Raj local & container startup management.
 #
 # Commands:
-#   ./start_local.sh                 Start portfolio via Docker Compose (Port: 3001)
-#   ./start_local.sh start --fresh   Clean build without cache and start
+#   ./start_local.sh                 Start dev container with live hot-reload (Port: 3001)
+#   ./start_local.sh dev [--fresh]   Start dev container with live hot-reload
+#   ./start_local.sh prod [--fresh]  Build & start production container
 #   ./start_local.sh stop            Stop running containers
-#   ./start_local.sh restart         Restart containers
+#   ./start_local.sh restart         Restart dev container
 #   ./start_local.sh logs            View and follow container logs
 #   ./start_local.sh status          Check health and container status
 #   ./start_local.sh doctor          Preflight check (Docker, ports, files)
-#   ./start_local.sh local           Run locally with node/npm without Docker
+#   ./start_local.sh local           Run locally with node/npm without Docker (Port: 3001)
 #   ./start_local.sh help            Show this help menu
 # =============================================================================
 set -euo pipefail
@@ -146,7 +147,53 @@ check_port() {
 }
 
 # ── Commands ─────────────────────────────────────────────────────────────────
-cmd_start() {
+compose_dev() {
+    compose -f docker-compose.dev.yml "$@"
+}
+
+cmd_dev() {
+    setup_env
+    banner
+    check_prereqs
+    check_port "$PORT"
+
+    local fresh=false
+    local force_build=false
+    for arg in "$@"; do
+        if [[ "$arg" == "--fresh" ]]; then
+            fresh=true
+        elif [[ "$arg" == "--build" ]]; then
+            force_build=true
+        fi
+    done
+
+    # Ensure production container isn't holding the same port
+    compose down --remove-orphans >/dev/null 2>&1 || true
+
+    hr
+    if [[ "$fresh" == "true" ]]; then
+        info "Running clean dev build (no-cache)..."
+        compose_dev build --no-cache
+    elif [[ "$force_build" == "true" ]] || ! docker image inspect portfolio-frontend:dev >/dev/null 2>&1; then
+        step "Building dev image (first run or --build)..."
+        compose_dev build
+    else
+        info "Using cached dev image (pass --build after package.json changes)."
+    fi
+
+    step "Starting dev container..."
+    compose_dev up -d --wait --wait-timeout 60
+
+    hr
+    ok "Portfolio dev server is running with live hot-reload!"
+    echo -e "   🌐 URL:         ${BOLD}${GREEN}http://localhost:${PORT}${NC}"
+    echo -e "   📦 Container:   ${BOLD}portfolio-frontend-dev${NC}"
+    echo -e "   📋 View logs:   ${DIM}./start_local.sh logs${NC}"
+    echo -e "   🛑 Stop:        ${DIM}./start_local.sh stop${NC}"
+    hr
+}
+
+cmd_prod() {
     setup_env
     banner
     check_prereqs
@@ -159,20 +206,22 @@ cmd_start() {
         fi
     done
 
+    compose_dev down --remove-orphans >/dev/null 2>&1 || true
+
     hr
     if [[ "$fresh" == "true" ]]; then
-        info "Running clean build (no-cache)..."
+        info "Running clean production build (no-cache)..."
         compose build --no-cache
     else
-        step "Building / updating container..."
+        step "Building / updating production container..."
         compose build
     fi
 
-    step "Starting container..."
+    step "Starting production container..."
     compose up -d --wait --wait-timeout 60
 
     hr
-    ok "Portfolio is up and running!"
+    ok "Portfolio production container is up and running!"
     echo -e "   🌐 URL:         ${BOLD}${GREEN}http://localhost:${PORT}${NC}"
     echo -e "   📦 Container:   ${BOLD}portfolio-frontend${NC}"
     echo -e "   📋 View logs:   ${DIM}./start_local.sh logs${NC}"
@@ -182,23 +231,45 @@ cmd_start() {
 
 cmd_stop() {
     banner
-    step "Stopping portfolio container..."
-    compose down
+    step "Stopping portfolio containers..."
+    compose_dev down --remove-orphans >/dev/null 2>&1 || true
+    compose down --remove-orphans >/dev/null 2>&1 || true
     ok "Portfolio stopped successfully."
 }
 
 cmd_restart() {
+    local rebuild=false
+    for arg in "$@"; do
+        if [[ "$arg" == "--fresh" || "$arg" == "--build" ]]; then
+            rebuild=true
+        fi
+    done
+
+    if [[ "$rebuild" == "false" ]] && docker ps -a --filter "name=^portfolio-frontend-dev$" --format "{{.ID}}" | grep -q .; then
+        setup_env
+        banner
+        step "Fast-restarting dev container (keeping .next cache)..."
+        compose_dev restart
+        ok "Portfolio dev server restarted at http://localhost:${PORT}"
+        return
+    fi
+
     cmd_stop
-    cmd_start "$@"
+    cmd_dev "$@"
 }
 
 cmd_logs() {
-    compose logs -f --tail 100 "$@"
+    if docker ps --filter "name=portfolio-frontend-dev" --format "{{.ID}}" | grep -q .; then
+        compose_dev logs -f --tail 100 "$@"
+    else
+        compose logs -f --tail 100 "$@"
+    fi
 }
 
 cmd_status() {
     banner
     step "Checking container status..."
+    compose_dev ps
     compose ps
     echo ""
     if curl -s -f "http://localhost:${PORT:-3001}/" >/dev/null 2>&1; then
@@ -230,11 +301,11 @@ cmd_doctor() {
 cmd_local() {
     setup_env
     banner
-    info "Starting local development server directly with Node/NPM..."
+    info "Starting local development server directly with Node/NPM on port ${PORT}..."
     if ! command -v npm >/dev/null 2>&1; then
         fail "NPM is not installed or not in current PATH."
     fi
-    npm run dev
+    npm run dev -- -p "$PORT"
 }
 
 cmd_help() {
@@ -243,9 +314,10 @@ cmd_help() {
     echo "Usage: ./start_local.sh [command]"
     echo ""
     echo "Commands:"
-    echo "  start [--fresh]   Build & start the portfolio container in background (default)"
-    echo "  stop              Stop and remove running container"
-    echo "  restart           Restart the container"
+    echo "  dev [--fresh]     Start dev container with live hot-reload (default)"
+    echo "  prod [--fresh]    Build & start production container"
+    echo "  stop              Stop and remove running containers"
+    echo "  restart           Restart the dev container"
     echo "  logs              Stream container output logs"
     echo "  status            Check container and endpoint health status"
     echo "  doctor            Run preflight checks and diagnose setup"
@@ -254,11 +326,12 @@ cmd_help() {
 }
 
 # ── Dispatcher ────────────────────────────────────────────────────────────────
-cmd="${1:-start}"
+cmd="${1:-dev}"
 shift || true
 
 case "$cmd" in
-    start)              cmd_start "$@" ;;
+    dev|start)          cmd_dev "$@" ;;
+    prod)               cmd_prod "$@" ;;
     stop)               cmd_stop ;;
     restart)            cmd_restart "$@" ;;
     logs)               cmd_logs "$@" ;;

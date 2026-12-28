@@ -1,5 +1,7 @@
 export type SectionId = "intro" | "work" | "projects" | "contact";
 
+export type ScrollStageId = "hello" | "intro" | "skills" | "projects" | "contact";
+
 export type FocusKey = "backend" | "distributed" | "tooling";
 
 export type DomainId = "backend" | "distributed" | "tooling" | "fullstack";
