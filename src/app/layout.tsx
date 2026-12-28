@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { MotionProvider } from "@/components/ui/MotionProvider";
 import { PondCanvas } from "@/components/pond/PondCanvas";
 import { PORTFOLIO_PROFILE } from "@/content/portfolio";
@@ -14,6 +15,12 @@ const spaceGrotesk = Space_Grotesk({
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-mono-loaded",
+  display: "swap",
+});
+
+const shurikenFont = localFont({
+  src: "./fonts/the-last-shuriken.regular.ttf",
+  variable: "--font-display-loaded",
   display: "swap",
 });
 
@@ -55,7 +62,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${spaceGrotesk.variable} ${jetbrainsMono.variable} dark`}
+      className={`${spaceGrotesk.variable} ${jetbrainsMono.variable} ${shurikenFont.variable} dark`}
     >
       <body className="font-sans antialiased min-h-screen flex flex-col">
         <MotionProvider>

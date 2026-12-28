@@ -2,6 +2,16 @@ export type SectionId = "intro" | "work" | "projects" | "contact";
 
 export type ScrollStageId = "hello" | "intro" | "skills" | "projects" | "contact";
 
+export interface SampledAsciiCell {
+  x: number;
+  y: number;
+  gx: number;
+  gy: number;
+  alpha: number;
+  isEdge: boolean;
+  edgeGlyph: string;
+}
+
 export type FocusKey = "backend" | "distributed" | "tooling";
 
 export type DomainId = "backend" | "distributed" | "tooling" | "fullstack";
