@@ -95,6 +95,7 @@ export interface KoiEntity {
   tailAngleOffset: number;
   happyUntil: number;
   startleUntil: number;
+  blockedTime: number;
 }
 
 export interface FoodPellet {

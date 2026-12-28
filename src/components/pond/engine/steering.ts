@@ -163,26 +163,66 @@ export function computeSpatialSeparation(
   }
 
   let adjusted = desiredAngle;
+  const fallbackSign = koi.id % 2 === 0 ? 1 : -1;
 
   if (sepX !== 0 || sepY !== 0) {
-    const sepAngle = Math.atan2(sepY, sepX);
-    adjusted += normalizeAngle(sepAngle - adjusted) * spatial.separationStrength;
+    adjusted = steerAroundNormal(
+      koi.angle,
+      sepX,
+      sepY,
+      adjusted,
+      spatial.separationStrength,
+      fallbackSign
+    );
   }
 
   // If 2+ other koi are already meeting nearby, deflect around the crowd
   if (nearbyCount >= spatial.maxKoiPerZone) {
     const cx = clusterX / nearbyCount;
     const cy = clusterY / nearbyCount;
-    const awayAngle = Math.atan2(head.y - cy, head.x - cx);
-    adjusted += normalizeAngle(awayAngle - adjusted) * spatial.crowdDeflectStrength;
+    adjusted = steerAroundNormal(
+      koi.angle,
+      head.x - cx,
+      head.y - cy,
+      adjusted,
+      spatial.crowdDeflectStrength,
+      fallbackSign
+    );
   }
 
   return adjusted;
 }
 
 /**
+ * Steers smoothly around an outward/inward normal without deadlocking head-on:
+ * if the normal points nearly 180deg opposite the current heading, adds a
+ * consistent tangential bank so the fish glides left or right around it.
+ */
+function steerAroundNormal(
+  currentAngle: number,
+  nx: number,
+  ny: number,
+  desiredAngle: number,
+  strength: number,
+  fallbackSign: number
+): number {
+  const awayAngle = Math.atan2(ny, nx);
+  const headOnDiff = normalizeAngle(awayAngle - currentAngle);
+  let targetAngle = awayAngle;
+
+  if (Math.abs(headOnDiff) > Math.PI * 0.72) {
+    const sign = Math.abs(headOnDiff) < Math.PI - 0.25 ? Math.sign(headOnDiff) : fallbackSign;
+    targetAngle = normalizeAngle(awayAngle + sign * Math.PI * 0.36);
+  }
+
+  return normalizeAngle(
+    desiredAngle + normalizeAngle(targetAngle - desiredAngle) * strength
+  );
+}
+
+/**
  * Wall-normal + tangent banking so koi glide smoothly along edges
- * instead of funneling into the center of the screen.
+ * instead of funneling into the center of the screen or pinning in corners.
  */
 export function computeBoundaryAvoidance(
   koi: KoiEntity,
@@ -205,9 +245,15 @@ export function computeBoundaryAvoidance(
 
   if (nx === 0 && ny === 0) return desiredAngle;
 
-  // Blend inward normal with a gentle tangent bias based on current heading
-  const normalAngle = Math.atan2(ny, nx);
-  return desiredAngle + normalizeAngle(normalAngle - desiredAngle) * edgeTurnStrength;
+  const fallbackSign = koi.id % 2 === 0 ? 1 : -1;
+  return steerAroundNormal(
+    koi.angle,
+    nx,
+    ny,
+    desiredAngle,
+    edgeTurnStrength,
+    fallbackSign
+  );
 }
 
 /**
@@ -251,8 +297,8 @@ export function computeObstacleAvoidance(
   koi: KoiEntity,
   obstacles: PondObstacle[],
   desiredAngle: number
-): number {
-  if (obstacles.length === 0) return desiredAngle;
+): { angle: number; urgency: number } {
+  if (obstacles.length === 0) return { angle: desiredAngle, urgency: 0 };
 
   const head = koi.segments[0];
   const bodyHalfWidth = koi.length * POND_CONFIG.size.widthRatio;
@@ -268,6 +314,7 @@ export function computeObstacleAvoidance(
 
   let repelX = 0;
   let repelY = 0;
+  let maxUrgency = 0;
 
   for (let i = 0; i < obstacles.length; i++) {
     const obs = obstacles[i];
@@ -275,7 +322,9 @@ export function computeObstacleAvoidance(
 
     const dHead = Math.hypot(head.x - obs.x, head.y - obs.y);
     if (dHead < clearance) {
-      const w = Math.pow((clearance - dHead) / clearance, 0.85) * 1.8;
+      const prox = (clearance - dHead) / clearance;
+      maxUrgency = Math.max(maxUrgency, prox);
+      const w = Math.pow(prox, 0.85) * 1.8;
       const len = dHead || 1;
       repelX += ((head.x - obs.x) / len) * w;
       repelY += ((head.y - obs.y) / len) * w;
@@ -288,7 +337,9 @@ export function computeObstacleAvoidance(
       const fy = head.y + Math.sin(fa) * fl.dist;
       const dFeel = Math.hypot(fx - obs.x, fy - obs.y);
       if (dFeel < clearance) {
-        const w = ((clearance - dFeel) / clearance) * fl.weight;
+        const prox = (clearance - dFeel) / clearance;
+        maxUrgency = Math.max(maxUrgency, prox * 0.85);
+        const w = prox * fl.weight;
         const len = dFeel || 1;
         repelX += ((fx - obs.x) / len) * w;
         repelY += ((fy - obs.y) / len) * w;
@@ -296,24 +347,40 @@ export function computeObstacleAvoidance(
     }
   }
 
-  if (repelX === 0 && repelY === 0) return desiredAngle;
+  if (repelX === 0 && repelY === 0) return { angle: desiredAngle, urgency: 0 };
 
-  const awayAngle = Math.atan2(repelY, repelX);
   const strength = Math.min(0.95, Math.hypot(repelX, repelY) * 0.65);
-  return desiredAngle + normalizeAngle(awayAngle - desiredAngle) * strength;
+  const fallbackSign = koi.id % 2 === 0 ? 1 : -1;
+  return {
+    angle: steerAroundNormal(
+      koi.angle,
+      repelX,
+      repelY,
+      desiredAngle,
+      strength,
+      fallbackSign
+    ),
+    urgency: maxUrgency,
+  };
 }
 
 /**
- * Smooth safety boundary on the head only (never snaps angle or breaks spine segments).
+ * Smooth safety boundary on the head that also deflects heading along the
+ * obstacle/wall tangent so a fish glides off instead of pinning head-on.
+ * Returns true if any collision push occurred this frame.
  */
 export function resolveObstacleCollisions(
   koi: KoiEntity,
   obstacles: PondObstacle[],
   width: number,
-  height: number
-) {
+  height: number,
+  dt: number
+): boolean {
   const head = koi.segments[0];
   const headClearance = koi.length * POND_CONFIG.size.widthRatio * 0.7 + 12;
+  let pushX = 0;
+  let pushY = 0;
+  let hit = false;
 
   for (let pass = 0; pass < 2; pass++) {
     for (let i = 0; i < obstacles.length; i++) {
@@ -327,12 +394,49 @@ export function resolveObstacleCollisions(
         const nx = dist > 0.01 ? dx / dist : width * 0.5 - obs.x;
         const ny = dist > 0.01 ? dy / dist : height * 0.5 - obs.y;
         const nLen = Math.hypot(nx, ny) || 1;
-        head.x = obs.x + (nx / nLen) * minDist;
-        head.y = obs.y + (ny / nLen) * minDist;
+        const ux = nx / nLen;
+        const uy = ny / nLen;
+        head.x = obs.x + ux * minDist;
+        head.y = obs.y + uy * minDist;
+        pushX += ux;
+        pushY += uy;
+        hit = true;
       }
     }
   }
 
-  head.x = Math.max(18, Math.min(width - 18, head.x));
-  head.y = Math.max(18, Math.min(height - 18, head.y));
+  if (head.x < 18) {
+    head.x = 18;
+    pushX += 1;
+    hit = true;
+  } else if (head.x > width - 18) {
+    head.x = width - 18;
+    pushX -= 1;
+    hit = true;
+  }
+
+  if (head.y < 18) {
+    head.y = 18;
+    pushY += 1;
+    hit = true;
+  } else if (head.y > height - 18) {
+    head.y = height - 18;
+    pushY -= 1;
+    hit = true;
+  }
+
+  if (hit && (pushX !== 0 || pushY !== 0)) {
+    const normalAngle = Math.atan2(pushY, pushX);
+    const diff = normalizeAngle(normalAngle - koi.angle);
+    // Only deflect if heading points into the wall/obstacle
+    if (Math.abs(diff) > Math.PI * 0.45) {
+      const sign = Math.abs(diff) < Math.PI - 0.15 ? Math.sign(diff) : koi.id % 2 === 0 ? 1 : -1;
+      const tangentAngle = normalizeAngle(normalAngle - sign * Math.PI * 0.42);
+      const turn = normalizeAngle(tangentAngle - koi.angle);
+      koi.angle = normalizeAngle(koi.angle + turn * Math.min(1, dt * 6));
+      head.angle = koi.angle;
+    }
+  }
+
+  return hit;
 }

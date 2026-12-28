@@ -91,7 +91,8 @@ export function updateTurningAndFins(
   startled: boolean,
   seekingFood: boolean,
   dt: number,
-  nowSec: number
+  nowSec: number,
+  avoidanceUrgency = 0
 ): number {
   const { movement, biomechanics } = POND_CONFIG;
 
@@ -123,6 +124,9 @@ export function updateTurningAndFins(
   }
   if (isSnappy && !startled) {
     maxTurn *= biomechanics.snappyTurnRateMultiplier;
+  }
+  if (avoidanceUrgency > 0.1) {
+    maxTurn *= 1 + Math.min(1, avoidanceUrgency) * 1.65;
   }
 
   const clampedTurn = clamp(angleDiff, -maxTurn * dt, maxTurn * dt);

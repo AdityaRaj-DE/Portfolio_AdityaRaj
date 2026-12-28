@@ -149,6 +149,7 @@ export function createKoiList(
       tailAngleOffset: 0,
       happyUntil: 0,
       startleUntil: 0,
+      blockedTime: 0,
     });
   }
 
@@ -204,7 +205,8 @@ export function stepKoi(
 
   // 2. Spatial awareness, rock/bush wall avoidance, panel avoidance, and boundary banking
   desiredAngle = computeSpatialSeparation(koi, allKoi, desiredAngle);
-  desiredAngle = computeObstacleAvoidance(koi, obstacles, desiredAngle);
+  const obstacleAvoid = computeObstacleAvoidance(koi, obstacles, desiredAngle);
+  desiredAngle = obstacleAvoid.angle;
   if (!seekingFood) {
     desiredAngle = computePanelAvoidance(koi, avoidRects, desiredAngle);
   }
@@ -213,12 +215,23 @@ export function stepKoi(
   // 3. Coupled beat/kick propulsion, turning & inverse side-fin sculling
   updateBurstAndCoast(koi, seekingFood, startled, dt, nowSec);
   const angleDiff = normalizeAngle(desiredAngle - koi.angle);
-  updateTurningAndFins(koi, angleDiff, startled, seekingFood, dt, nowSec);
+  updateTurningAndFins(
+    koi,
+    angleDiff,
+    startled,
+    seekingFood,
+    dt,
+    nowSec,
+    obstacleAvoid.urgency
+  );
 
   // 4. Thrust-driven speed integration & surface-rise when eating
   integrateFishSpeed(koi, seekingFood, startled, calmness, dt);
   const desiredDepth = seekingFood ? 0.04 : koi.targetDepth;
   koi.depth = lerp(koi.depth, desiredDepth, Math.min(1, dt * 1.8));
+
+  const prevX = head.x;
+  const prevY = head.y;
 
   // Move head (+ water current drift if active)
   let dx = Math.cos(koi.angle) * koi.speed * dt;
@@ -232,11 +245,28 @@ export function stepKoi(
   head.y = clamp(head.y + dy, 16, height - 16);
   head.angle = koi.angle;
 
-  // Hard wall enforcement so koi never swim on top of rocks or bushes
-  resolveObstacleCollisions(koi, obstacles, width, height);
+  // Hard wall enforcement with tangent slide so koi never pin against rocks or bushes
+  const wasBlocked = resolveObstacleCollisions(koi, obstacles, width, height, dt);
 
-  // 5. Hard safety bound on head BEFORE spine solve so trailing segments follow smoothly
-  resolveObstacleCollisions(koi, obstacles, width, height);
+  // Anti-stuck watchdog: if pinned with near-zero progress, steer smoothly toward open center
+  const moved = Math.hypot(head.x - prevX, head.y - prevY);
+  if (wasBlocked || moved < Math.max(0.4, koi.speed * dt * 0.25)) {
+    koi.blockedTime += dt;
+    if (koi.blockedTime > 0.35) {
+      const centerAngle = Math.atan2(height * 0.5 - head.y, width * 0.5 - head.x);
+      const escapeSign = koi.id % 2 === 0 ? 1 : -1;
+      const escapeAngle = normalizeAngle(centerAngle + escapeSign * 0.55);
+      koi.angle = normalizeAngle(
+        koi.angle + normalizeAngle(escapeAngle - koi.angle) * Math.min(1, dt * 3.5)
+      );
+      head.angle = koi.angle;
+      koi.kick = Math.max(koi.kick, 0.45);
+    }
+  } else {
+    koi.blockedTime = Math.max(0, koi.blockedTime - dt * 2.5);
+  }
+
+  // 5. Solve trailing spine segments cleanly behind the safely bounded head
   solveFollowTheLeaderSpine(koi);
   buildRenderSpine(koi, dt);
 }
