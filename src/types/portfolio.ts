@@ -2,14 +2,12 @@ export type SectionId = "intro" | "work" | "projects" | "contact";
 
 export type ScrollStageId = "hello" | "intro" | "skills" | "projects" | "contact";
 
-export interface SampledAsciiCell {
-  x: number;
-  y: number;
-  gx: number;
-  gy: number;
-  alpha: number;
-  isEdge: boolean;
-  edgeGlyph: string;
+export interface BakedAsciiGrid {
+  width: number;
+  height: number;
+  cell: number;
+  /** Compact tuple: [gx, gy, alpha, isEdge(0|1), edgeGlyphIdx] */
+  cells: readonly (readonly [number, number, number, number, number])[];
 }
 
 export type FocusKey = "backend" | "distributed" | "tooling";
