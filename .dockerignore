@@ -19,3 +19,6 @@ coverage
 tests
 vitest.config.ts
 playwright.config.ts
+ascii-koi
+docker-compose*.yml
+start_local.sh

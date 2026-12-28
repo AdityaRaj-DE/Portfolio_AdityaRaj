@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # ── Base Image ────────────────────────────────────────────────────────
 FROM node:24-alpine AS base
 
@@ -10,7 +11,8 @@ WORKDIR /app
 
 # Cache package manifests first to speed up rebuilds
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --prefer-offline --no-audit --no-fund
 
 # ── Build Stage ───────────────────────────────────────────────────────
 FROM base AS builder

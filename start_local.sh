@@ -89,6 +89,9 @@ setup_env() {
 }
 
 # ── Compose Wrapper ──────────────────────────────────────────────────────────
+export DOCKER_BUILDKIT=1
+export COMPOSE_DOCKER_CLI_BUILD=1
+
 compose() {
     if docker compose version >/dev/null 2>&1; then
         docker compose "$@"
@@ -183,6 +186,7 @@ cmd_dev() {
 
     step "Starting dev container..."
     compose_dev up -d --wait --wait-timeout 60
+    cleanup_docker_junk
 
     hr
     ok "Portfolio dev server is running with live hot-reload!"
@@ -219,6 +223,7 @@ cmd_prod() {
 
     step "Starting production container..."
     compose up -d --wait --wait-timeout 60
+    cleanup_docker_junk
 
     hr
     ok "Portfolio production container is up and running!"
@@ -229,12 +234,52 @@ cmd_prod() {
     hr
 }
 
+cleanup_docker_junk() {
+    step "Cleaning unused containers, dangling images, volumes, and stale cache..."
+    docker container prune -f >/dev/null 2>&1 || true
+    docker image prune -f >/dev/null 2>&1 || true
+    docker volume prune -f >/dev/null 2>&1 || true
+    docker builder prune -f --filter "until=24h" >/dev/null 2>&1 || true
+}
+
+cmd_clean() {
+    banner
+    check_prereqs
+    local deep=false
+    for arg in "$@"; do
+        if [[ "$arg" == "--all" ]]; then
+            deep=true
+        fi
+    done
+
+    step "Stopping and removing project containers..."
+    compose_dev down --remove-orphans --volumes >/dev/null 2>&1 || true
+    compose down --remove-orphans --volumes >/dev/null 2>&1 || true
+
+    step "Pruning stopped containers, dangling images, and unused volumes..."
+    docker container prune -f
+    docker image prune -f
+    docker volume prune -f
+
+    if [[ "$deep" == "true" ]]; then
+        step "Deep-cleaning unused images and Docker build cache (--all)..."
+        docker image prune -af
+        docker builder prune -af
+    else
+        step "Pruning stale build cache (>24h)..."
+        docker builder prune -f --filter "until=24h"
+    fi
+
+    ok "Docker cleanup complete!"
+}
+
 cmd_stop() {
     banner
     step "Stopping portfolio containers..."
     compose_dev down --remove-orphans >/dev/null 2>&1 || true
     compose down --remove-orphans >/dev/null 2>&1 || true
-    ok "Portfolio stopped successfully."
+    cleanup_docker_junk
+    ok "Portfolio stopped and cleaned up."
 }
 
 cmd_restart() {
@@ -250,6 +295,7 @@ cmd_restart() {
         banner
         step "Fast-restarting dev container (keeping .next cache)..."
         compose_dev restart
+        cleanup_docker_junk
         ok "Portfolio dev server restarted at http://localhost:${PORT}"
         return
     fi
@@ -322,6 +368,7 @@ cmd_help() {
     echo "  status            Check container and endpoint health status"
     echo "  doctor            Run preflight checks and diagnose setup"
     echo "  local             Run locally via 'npm run dev' without Docker"
+    echo "  clean [--all]     Remove stale containers, dangling images, volumes (--all wipes cache)"
     echo "  help              Show this help message"
 }
 
@@ -338,6 +385,7 @@ case "$cmd" in
     status)             cmd_status ;;
     doctor)             cmd_doctor ;;
     local)              cmd_local ;;
+    clean)              cmd_clean "$@" ;;
     help|--help|-h)     cmd_help ;;
     *)                  echo -e "${RED}Unknown command: $cmd${NC}"; cmd_help; exit 1 ;;
 esac
