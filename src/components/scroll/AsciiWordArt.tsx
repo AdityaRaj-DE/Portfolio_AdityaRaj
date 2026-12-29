@@ -2,17 +2,18 @@
 
 import { useEffect, useRef } from "react";
 import {
-  HELLO_ASCII_DESKTOP,
-  HELLO_ASCII_MOBILE,
-  HELLO_EDGE_GLYPHS,
-} from "@/content/helloAsciiGrid";
+  ASCII_EDGE_GLYPHS,
+  BAKED_ASCII_HEADINGS,
+} from "@/content/asciiHeadings";
+import type { AsciiHeadingKey } from "@/types/portfolio";
 
 const INTERIOR_GLYPHS = ["@", "#", "%", "=", "+"] as const;
 
 export function AsciiWordArt({
+  headingKey,
   reducedMotion,
 }: {
-  word?: string;
+  headingKey: AsciiHeadingKey;
   reducedMotion: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -29,11 +30,12 @@ export function AsciiWordArt({
         .getPropertyValue("--font-mono-loaded")
         .trim() || "monospace";
 
-    let grid = HELLO_ASCII_DESKTOP;
+    const pair = BAKED_ASCII_HEADINGS[headingKey];
+    let grid = pair.desktop;
 
     const configure = () => {
       const isMobile = window.innerWidth < 640;
-      grid = isMobile ? HELLO_ASCII_MOBILE : HELLO_ASCII_DESKTOP;
+      grid = isMobile ? pair.mobile : pair.desktop;
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.floor(grid.width * dpr);
@@ -46,12 +48,12 @@ export function AsciiWordArt({
     const drawFrame = (nowMs: number) => {
       const { width, height, cell, cells } = grid;
       ctx.clearRect(0, 0, width, height);
-      ctx.font = `600 ${Math.max(3, cell - 0.3)}px ${monoFont}, monospace`;
+      ctx.font = `600 ${Math.max(2.6, cell - 0.3)}px ${monoFont}, monospace`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
       const t = reducedMotion ? 0 : nowMs / 1000;
-      const tileSize = Math.max(1.8, cell - 0.9);
+      const tileSize = Math.max(1.6, cell - 0.85);
       const halfTile = tileSize * 0.5;
 
       for (let i = 0; i < cells.length; i++) {
@@ -69,7 +71,7 @@ export function AsciiWordArt({
         if (isEdge === 0) {
           ctx.fillRect(cx - halfTile + 1.5, cy - halfTile + 1.5, tileSize, tileSize);
         } else {
-          ctx.fillText(HELLO_EDGE_GLYPHS[edgeIdx], cx + 1.5, cy + 2);
+          ctx.fillText(ASCII_EDGE_GLYPHS[edgeIdx], cx + 1.5, cy + 2);
         }
 
         if (isEdge === 0) {
@@ -91,7 +93,7 @@ export function AsciiWordArt({
           // Crisp directional ASCII edge outline
           const edgeAlpha = (0.52 + glint * 0.36) * Math.min(1, alpha * 1.3);
           ctx.fillStyle = `rgba(232, 246, 242, ${edgeAlpha.toFixed(2)})`;
-          ctx.fillText(HELLO_EDGE_GLYPHS[edgeIdx], cx, cy + 0.3);
+          ctx.fillText(ASCII_EDGE_GLYPHS[edgeIdx], cx, cy + 0.3);
         }
       }
     };
@@ -120,7 +122,7 @@ export function AsciiWordArt({
       window.removeEventListener("resize", onResize);
       window.cancelAnimationFrame(rafId);
     };
-  }, [reducedMotion]);
+  }, [headingKey, reducedMotion]);
 
   return (
     <div className="flex justify-center items-center pointer-events-none">

@@ -12,7 +12,7 @@ import { useScrollStage } from "@/lib/use-scroll-stage";
 import { useAsciiScramble } from "@/lib/use-ascii-scramble";
 import { pondStore } from "@/components/pond/pondStore";
 import { AsciiWordArt } from "@/components/scroll/AsciiWordArt";
-import type { SimulationId } from "@/types/portfolio";
+import type { AsciiHeadingKey, SimulationId } from "@/types/portfolio";
 
 const SKILL_PAD_ITEMS = STACK_NODES.slice(0, 10);
 
@@ -58,6 +58,9 @@ export function PondScrollExperience() {
   const activeSkill =
     SKILL_PAD_ITEMS.find((s) => s.id === activeSkillId) ?? SKILL_PAD_ITEMS[0];
 
+  const headingKey: AsciiHeadingKey =
+    stage === "projects" ? activeProject.id : stage;
+
   const targetTitle =
     stage === "hello"
       ? "Hello"
@@ -85,12 +88,6 @@ export function PondScrollExperience() {
     stage,
     reducedMotion,
     340
-  );
-  const scrambledTitle = useAsciiScramble(
-    targetTitle,
-    `${stage}-${activeProject.id}`,
-    reducedMotion,
-    460
   );
   const scrambledSubtitle = useAsciiScramble(
     targetSubtitle,
@@ -213,16 +210,13 @@ export function PondScrollExperience() {
             [ {scrambledLabel} ]
           </p>
 
-          {stage === "hello" ? (
-            <h1 className="flex justify-center">
-              <span className="sr-only">Hello</span>
-              <AsciiWordArt word="Hello" reducedMotion={reducedMotion} />
-            </h1>
-          ) : (
-            <h1 className="font-mono font-semibold tracking-tight text-[var(--text-primary)] text-3xl sm:text-5xl transition-all duration-500 drop-shadow-[0_2px_12px_rgba(2,12,14,0.9)]">
-              {scrambledTitle}
-            </h1>
-          )}
+          <h1 className="flex justify-center">
+            <span className="sr-only">{targetTitle}</span>
+            <AsciiWordArt
+              headingKey={headingKey}
+              reducedMotion={reducedMotion}
+            />
+          </h1>
 
           <p className="mt-3 font-mono text-sm sm:text-base text-[var(--text-secondary)] drop-shadow-[0_2px_10px_rgba(2,12,14,0.9)]">
             ~ {scrambledSubtitle} ~

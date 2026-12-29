@@ -2,12 +2,27 @@ export type SectionId = "intro" | "work" | "projects" | "contact";
 
 export type ScrollStageId = "hello" | "intro" | "skills" | "projects" | "contact";
 
+export type AsciiHeadingKey =
+  | "hello"
+  | "intro"
+  | "skills"
+  | "dotup"
+  | "banking"
+  | "ridehive"
+  | "inventory"
+  | "contact";
+
 export interface BakedAsciiGrid {
   width: number;
   height: number;
   cell: number;
   /** Compact tuple: [gx, gy, alpha, isEdge(0|1), edgeGlyphIdx] */
   cells: readonly (readonly [number, number, number, number, number])[];
+}
+
+export interface BakedAsciiHeadingPair {
+  desktop: BakedAsciiGrid;
+  mobile: BakedAsciiGrid;
 }
 
 export type FocusKey = "backend" | "distributed" | "tooling";
