@@ -57,8 +57,11 @@ export function AsciiWordArt({
     let gImg: ImageData | null = null;
     const koiTintOut: [number, number, number, number] = [0, 0, 0, 0];
 
+    let cachedBox = canvas.getBoundingClientRect();
+
     const syncHeadingBox = () => {
       const r = canvas.getBoundingClientRect();
+      cachedBox = r;
       if (r.width > 0 && r.height > 0) {
         pondStore.setHeadingBox({
           left: r.left,
@@ -260,7 +263,7 @@ export function AsciiWordArt({
       const age = reducedMotion ? 10 : nowSec - bornAtSec;
       const tick = Math.floor(nowSec * 22);
 
-      const box = canvas.getBoundingClientRect();
+      const box = cachedBox;
       const sx = box.width > 0 ? box.width / stageW : 1;
       const sy = box.height > 0 ? box.height / stageH : 1;
 

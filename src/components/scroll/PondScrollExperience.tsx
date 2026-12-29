@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type MouseEvent } from "react";
+import { useState, useSyncExternalStore, type MouseEvent } from "react";
 import { Check, Copy, ExternalLink, GitBranch } from "lucide-react";
 import {
   PORTFOLIO_PROFILE,
@@ -42,6 +42,16 @@ const PROJECT_SLOT_CLASSES = [
 export function PondScrollExperience() {
   const reducedMotion = usePrefersReducedMotion();
   const stage = useScrollStage(reducedMotion);
+  const pondSnapshot = useSyncExternalStore(
+    pondStore.subscribe,
+    pondStore.getSnapshot,
+    pondStore.getSnapshot
+  );
+  const currentYear = useSyncExternalStore(
+    () => () => {},
+    () => new Date().getFullYear(),
+    () => 2026
+  );
   const [activeSkillId, setActiveSkillId] = useState<string>(
     SKILL_PAD_ITEMS[0].id
   );
@@ -213,6 +223,16 @@ export function PondScrollExperience() {
             {scrambledSubtitle}
           </p>
 
+          {stage === "hello" && (
+            <p
+              className={`mt-6 font-mono text-xs text-[var(--text-muted)] transition-opacity duration-700 ${
+                pondSnapshot.hasFed ? "opacity-0" : "opacity-80"
+              }`}
+            >
+              click the water to feed the koi
+            </p>
+          )}
+
           {stage === "projects" && (
             <div className="mt-4 space-y-2.5 pointer-events-auto">
               <p className="font-mono text-sm sm:text-base leading-relaxed text-[var(--text-secondary)] max-w-md mx-auto drop-shadow-[0_2px_10px_rgba(2,12,14,0.95)]">
@@ -287,6 +307,11 @@ export function PondScrollExperience() {
             </div>
           )}
         </section>
+
+        {/* Minimal quiet footer */}
+        <footer className="fixed bottom-4 left-1/2 -translate-x-1/2 z-10 pointer-events-none font-mono text-xs text-[var(--text-muted)] opacity-70">
+          {PORTFOLIO_PROFILE.name} · {currentYear}
+        </footer>
       </div>
 
       {/* Smooth vertical scroll track driving the 5 in-place ASCII stages */}

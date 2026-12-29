@@ -105,7 +105,7 @@ export const DOMAINS: DomainItem[] = [
       "Transactional integrity, explicit concurrency control, and auditable state transitions at the database boundary.",
     projectSlug: "banking",
     projectName: "Banking-System",
-    skills: ["Node.js", "MySQL", "REST APIs", "JWT/RBAC", "Docker"],
+    skills: ["Node.js", "MySQL", "Docker"],
   },
   {
     id: "distributed",
@@ -115,7 +115,7 @@ export const DOMAINS: DomainItem[] = [
       "Service boundaries that isolate failure, event-driven state propagation, and predictable gateway routing.",
     projectSlug: "ridehive",
     projectName: "Ride-Hive",
-    skills: ["Node.js", "MongoDB", "Socket.io", "REST APIs", "Docker", "JWT/RBAC"],
+    skills: ["Node.js", "MongoDB", "Socket.io", "Docker"],
   },
   {
     id: "tooling",
@@ -125,7 +125,7 @@ export const DOMAINS: DomainItem[] = [
       "Idempotent CLI workflows that inspect environment state, verify artifacts before execution, and recover from partial failure.",
     projectSlug: "dotup",
     projectName: "DotUp",
-    skills: ["TypeScript", "Node.js", "Linux/shell"],
+    skills: ["TypeScript", "Node.js", "Linux"],
   },
   {
     id: "fullstack",
@@ -141,7 +141,6 @@ export const DOMAINS: DomainItem[] = [
       "Next.js",
       "PostgreSQL",
       "Prisma",
-      "JWT/RBAC",
       "Tailwind CSS",
     ],
   },
