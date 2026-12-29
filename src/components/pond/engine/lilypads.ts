@@ -139,17 +139,22 @@ function buildLilyPadSprite(
   return off;
 }
 
-function getPadSprites(pad: LilyPad): {
+function getPadSprites(
+  radius: number,
+  notchAngle: number,
+  highlighted: boolean,
+  seed: number
+): {
   sprite: HTMLCanvasElement;
   shadow: HTMLCanvasElement;
 } {
-  const qRadius = Math.max(20, Math.round(pad.radius / 4) * 4);
-  const qNotch = Math.round(pad.notchAngle * 4) / 4;
-  const key = `${qRadius}-${qNotch}-${pad.highlighted ? 1 : 0}-${pad.seed}`;
+  const qRadius = Math.max(20, Math.round(radius / 4) * 4);
+  const qNotch = Math.round(notchAngle * 4) / 4;
+  const key = `${qRadius}-${qNotch}-${highlighted ? 1 : 0}-${seed}`;
 
   let sprite = padSpriteCache.get(key);
   if (!sprite) {
-    sprite = buildLilyPadSprite(qRadius, qNotch, pad.highlighted, pad.seed);
+    sprite = buildLilyPadSprite(qRadius, qNotch, highlighted, seed);
     padSpriteCache.set(key, sprite);
   }
 
@@ -169,6 +174,41 @@ function getPadSprites(pad: LilyPad): {
   }
 
   return { sprite, shadow };
+}
+
+/**
+ * Draws a single notched ASCII lily pad + its pond shadow onto a target canvas
+ * for interactive skill/project pads.
+ */
+export function drawLabeledAsciiPad(
+  canvas: HTMLCanvasElement,
+  radius: number,
+  notchAngle: number,
+  highlighted: boolean,
+  seed: number
+) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const { sprite, shadow } = getPadSprites(radius, notchAngle, highlighted, seed);
+  const padMargin = 14;
+  const w = sprite.width + padMargin;
+  const h = sprite.height + padMargin;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  canvas.width = Math.floor(w * dpr);
+  canvas.height = Math.floor(h * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const cx = w * 0.5 - 3;
+  const cy = h * 0.5 - 4;
+
+  ctx.save();
+  ctx.globalAlpha = 0.44;
+  ctx.drawImage(shadow, cx - shadow.width * 0.5 + 8, cy - shadow.height * 0.5 + 10);
+  ctx.restore();
+
+  ctx.drawImage(sprite, cx - sprite.width * 0.5, cy - sprite.height * 0.5);
 }
 
 /**
@@ -308,20 +348,29 @@ export function createLilyPads(
 export function drawLilyPads(
   ctx: CanvasRenderingContext2D,
   pads: LilyPad[],
-  nowSec: number
+  nowSec: number,
+  presence = 1
 ) {
-  if (typeof document === "undefined") return;
+  if (typeof document === "undefined" || presence < 0.02) return;
+
+  const dipScale = 0.52 + 0.48 * presence;
 
   for (const pad of pads) {
-    const bobScale = 1 + Math.sin(nowSec * 0.7 + pad.driftPhase) * 0.015;
+    const bobScale =
+      (1 + Math.sin(nowSec * 0.7 + pad.driftPhase) * 0.015) * dipScale;
     const drawX = pad.x + Math.sin(pad.driftPhase) * 3.2;
     const drawY = pad.y + Math.cos(pad.driftPhase * 0.8) * 3.2;
 
-    const { sprite, shadow } = getPadSprites(pad);
+    const { sprite, shadow } = getPadSprites(
+      pad.radius,
+      pad.notchAngle,
+      pad.highlighted,
+      pad.seed
+    );
 
     // 1. Cast shadow onto water & any fish swimming underneath
     ctx.save();
-    ctx.globalAlpha = 0.44;
+    ctx.globalAlpha = 0.44 * presence;
     ctx.translate(drawX + 12, drawY + 15);
     ctx.rotate(pad.rotation);
     ctx.scale(bobScale, bobScale);
@@ -330,6 +379,7 @@ export function drawLilyPads(
 
     // 2. High-detail ASCII lily pad sprite
     ctx.save();
+    ctx.globalAlpha = presence;
     ctx.translate(drawX, drawY);
     ctx.rotate(pad.rotation);
     ctx.scale(bobScale, bobScale);

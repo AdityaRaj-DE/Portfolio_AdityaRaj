@@ -12,6 +12,7 @@ import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 import { useScrollStage } from "@/lib/use-scroll-stage";
 import { useAsciiScramble } from "@/lib/use-ascii-scramble";
 import { pondStore } from "@/components/pond/pondStore";
+import { AsciiLilyPad } from "@/components/scroll/AsciiLilyPad";
 import { AsciiWordArt } from "@/components/scroll/AsciiWordArt";
 import type { AsciiHeadingKey, SimulationId } from "@/types/portfolio";
 
@@ -155,25 +156,20 @@ export function PondScrollExperience() {
           aria-hidden={!showSkillPads}
           className="fixed inset-0 pointer-events-none"
         >
-          {SKILL_PAD_ITEMS.map((skill, idx) => {
-            const isSelected = skill.id === activeSkillId;
-            return (
-              <button
-                key={skill.id}
-                type="button"
-                tabIndex={showSkillPads ? 0 : -1}
-                onClick={(e) => handleSkillClick(skill.id, e)}
-                aria-label={skill.label}
-                className={`ascii-lilypad ${PAD_SLOT_CLASSES[idx]} px-3.5 py-2 sm:px-4 sm:py-2.5 font-mono text-[11px] sm:text-xs tracking-wide text-[var(--text-primary)] ${
-                  showSkillPads
-                    ? "ascii-lilypad-visible pointer-events-auto opacity-100 scale-100"
-                    : "pointer-events-none opacity-0 scale-50"
-                } ${isSelected ? "ascii-lilypad-active" : ""}`}
-              >
-                {skill.label}
-              </button>
-            );
-          })}
+          {SKILL_PAD_ITEMS.map((skill, idx) => (
+            <AsciiLilyPad
+              key={skill.id}
+              label={skill.label}
+              slotClass={PAD_SLOT_CLASSES[idx]}
+              visible={showSkillPads}
+              active={skill.id === activeSkillId}
+              tabIndex={showSkillPads ? 0 : -1}
+              radius={40}
+              notchAngle={(idx * 1.17) % (Math.PI * 2)}
+              seed={101 + idx * 37}
+              onClick={(e) => handleSkillClick(skill.id, e)}
+            />
+          ))}
         </div>
 
         {/* Popped-out Project Lily Pads */}
@@ -181,25 +177,20 @@ export function PondScrollExperience() {
           aria-hidden={!showProjectPads}
           className="fixed inset-0 pointer-events-none"
         >
-          {PROJECTS.map((project, idx) => {
-            const isSelected = project.id === activeProjectId;
-            return (
-              <button
-                key={project.id}
-                type="button"
-                tabIndex={showProjectPads ? 0 : -1}
-                onClick={(e) => handleProjectClick(project.id, e)}
-                aria-label={project.name}
-                className={`ascii-lilypad ${PROJECT_SLOT_CLASSES[idx]} px-4 py-2.5 sm:px-5 sm:py-3 font-mono text-xs sm:text-sm tracking-wide text-[var(--text-primary)] ${
-                  showProjectPads
-                    ? "ascii-lilypad-visible pointer-events-auto opacity-100 scale-100"
-                    : "pointer-events-none opacity-0 scale-50"
-                } ${isSelected ? "ascii-lilypad-active" : ""}`}
-              >
-                {project.name}
-              </button>
-            );
-          })}
+          {PROJECTS.map((project, idx) => (
+            <AsciiLilyPad
+              key={project.id}
+              label={project.name}
+              slotClass={PROJECT_SLOT_CLASSES[idx]}
+              visible={showProjectPads}
+              active={project.id === activeProjectId}
+              tabIndex={showProjectPads ? 0 : -1}
+              radius={48}
+              notchAngle={(idx * 1.55 + 0.4) % (Math.PI * 2)}
+              seed={307 + idx * 53}
+              onClick={(e) => handleProjectClick(project.id, e)}
+            />
+          ))}
         </div>
 
         {/* Centered ASCII Text Stage: heading anchored at a fixed position */}

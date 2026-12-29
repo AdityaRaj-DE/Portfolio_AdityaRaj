@@ -97,24 +97,14 @@ body {
 .ascii-lilypad {
   position: absolute;
   transform: translate(-50%, -50%);
+  background: transparent;
+  border: none;
   border-radius: 9999px;
-  background: radial-gradient(
-    circle at 38% 34%,
-    rgba(112, 174, 104, 0.32),
-    rgba(48, 102, 62, 0.42) 62%,
-    rgba(20, 52, 36, 0.58) 100%
-  );
-  border: 1px dashed rgba(152, 206, 132, 0.45);
-  box-shadow:
-    0 10px 24px rgba(2, 12, 14, 0.55),
-    inset 0 0 14px rgba(152, 206, 132, 0.14);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  padding: 0;
   transition:
-    opacity 520ms var(--ease-calm),
-    transform 520ms var(--ease-calm),
-    border-color 220ms var(--ease-calm),
-    box-shadow 220ms var(--ease-calm);
+    opacity 540ms var(--ease-calm),
+    transform 540ms var(--ease-calm),
+    filter 220ms var(--ease-calm);
 }
 
 .ascii-lilypad-visible {
@@ -128,10 +118,7 @@ body {
 }
 
 .ascii-lilypad-active {
-  border-color: rgba(242, 107, 46, 0.78);
-  box-shadow:
-    0 10px 28px rgba(2, 12, 14, 0.65),
-    inset 0 0 18px rgba(242, 107, 46, 0.22);
+  filter: drop-shadow(0 0 12px rgba(16, 185, 129, 0.35));
 }
 
 /* Organic open-water slots for skill lily pads (desktop + mobile safe) */

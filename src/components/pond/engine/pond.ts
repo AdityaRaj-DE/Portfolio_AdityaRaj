@@ -38,6 +38,7 @@ export interface PondWorld {
   avoidRects: RectBox[];
   calmness: number;
   moodBrightness: number;
+  decorativePadPresence: number;
   lowDetailMode: boolean;
   slowFrameStreak: number;
 }
@@ -123,6 +124,7 @@ export function createPondWorld(width: number, height: number): PondWorld {
     avoidRects: [],
     calmness: 0.12,
     moodBrightness: 1,
+    decorativePadPresence: 1,
     lowDetailMode: false,
     slowFrameStreak: 0,
   };
@@ -440,6 +442,15 @@ export function stepPondWorld(
     pad.rotation += dt * 0.03;
     pad.driftPhase += dt * 0.42;
   }
+
+  // Dip decorative lily pads down when Skills or Projects labeled pads rise
+  const targetPadPresence =
+    snapshot.mood === "work" || snapshot.mood === "projects" ? 0 : 1;
+  world.decorativePadPresence = lerp(
+    world.decorativePadPresence,
+    targetPadPresence,
+    Math.min(1, dt * 4.2)
+  );
 
   for (const patch of world.patches) {
     patch.x += patch.vx * dt;
