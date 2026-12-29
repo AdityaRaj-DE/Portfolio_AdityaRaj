@@ -201,16 +201,16 @@ export function PondScrollExperience() {
           })}
         </div>
 
-        {/* Centered ASCII Text Stage (no overlay cards, transforms in place) */}
+        {/* Centered ASCII Text Stage: heading anchored at a fixed position so extra body lines never shift it */}
         <section
           aria-live="polite"
-          className="relative z-20 max-w-xl w-full text-center select-none"
+          className="fixed top-[22vh] sm:top-[24vh] left-1/2 -translate-x-1/2 z-20 max-w-xl w-full px-5 text-center select-none"
         >
-          <p className="font-mono text-[11px] sm:text-xs tracking-[0.28em] uppercase text-[var(--emerald)] mb-3">
+          <p className="font-mono text-xs sm:text-sm tracking-[0.28em] uppercase text-[var(--emerald)] mb-2">
             [ {scrambledLabel} ]
           </p>
 
-          <h1 className="flex justify-center">
+          <h1 className="h-[110px] sm:h-[175px] flex items-center justify-center">
             <span className="sr-only">{targetTitle}</span>
             <AsciiWordArt
               headingKey={headingKey}
@@ -218,29 +218,29 @@ export function PondScrollExperience() {
             />
           </h1>
 
-          <p className="mt-3 font-mono text-sm sm:text-base text-[var(--text-secondary)] drop-shadow-[0_2px_10px_rgba(2,12,14,0.9)]">
+          <p className="mt-2 font-mono text-base sm:text-lg text-[var(--text-secondary)] drop-shadow-[0_2px_10px_rgba(2,12,14,0.9)]">
             ~ {scrambledSubtitle} ~
           </p>
 
           {stage === "intro" && (
-            <p className="mt-4 font-mono text-xs sm:text-sm leading-relaxed text-[var(--text-secondary)] max-w-md mx-auto drop-shadow-[0_2px_10px_rgba(2,12,14,0.95)]">
+            <p className="mt-4 font-mono text-sm sm:text-base leading-relaxed text-[var(--text-secondary)] max-w-md mx-auto drop-shadow-[0_2px_10px_rgba(2,12,14,0.95)]">
               {PORTFOLIO_PROFILE.subheadline}
             </p>
           )}
 
           {stage === "skills" && (
-            <p className="mt-4 font-mono text-xs sm:text-sm leading-relaxed text-[var(--text-muted)] max-w-md mx-auto drop-shadow-[0_2px_10px_rgba(2,12,14,0.95)]">
+            <p className="mt-4 font-mono text-sm sm:text-base leading-relaxed text-[var(--text-muted)] max-w-md mx-auto drop-shadow-[0_2px_10px_rgba(2,12,14,0.95)]">
               Select a lily pad in the water to inspect a technology.
             </p>
           )}
 
           {stage === "projects" && (
             <div className="mt-4 space-y-3 pointer-events-auto">
-              <p className="font-mono text-xs sm:text-sm leading-relaxed text-[var(--text-secondary)] max-w-md mx-auto drop-shadow-[0_2px_10px_rgba(2,12,14,0.95)]">
+              <p className="font-mono text-sm sm:text-base leading-relaxed text-[var(--text-secondary)] max-w-md mx-auto drop-shadow-[0_2px_10px_rgba(2,12,14,0.95)]">
                 {activeProject.summary}
               </p>
 
-              <p className="font-mono text-[11px] text-[var(--text-muted)]">
+              <p className="font-mono text-xs sm:text-sm text-[var(--text-muted)]">
                 {activeProject.stack.join(" · ")}
               </p>
 
@@ -249,9 +249,9 @@ export function PondScrollExperience() {
                   href={activeProject.repoUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--emerald)] hover:underline"
+                  className="inline-flex items-center gap-1.5 font-mono text-sm text-[var(--emerald)] hover:underline"
                 >
-                  <GitBranch className="w-3.5 h-3.5" />
+                  <GitBranch className="w-4 h-4" />
                   Repository
                 </a>
                 {activeProject.liveUrl && (
@@ -259,9 +259,9 @@ export function PondScrollExperience() {
                     href={activeProject.liveUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--koi-orange)] hover:underline"
+                    className="inline-flex items-center gap-1.5 font-mono text-sm text-[var(--koi-orange)] hover:underline"
                   >
-                    <ExternalLink className="w-3.5 h-3.5" />
+                    <ExternalLink className="w-4 h-4" />
                     Live
                   </a>
                 )}
@@ -274,22 +274,22 @@ export function PondScrollExperience() {
               <button
                 type="button"
                 onClick={handleCopyEmail}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[var(--emerald-border)] bg-[var(--panel-bg)] font-mono text-xs sm:text-sm text-[var(--text-primary)] hover:border-[var(--emerald)] transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[var(--emerald-border)] bg-[var(--panel-bg)] font-mono text-sm sm:text-base text-[var(--text-primary)] hover:border-[var(--emerald)] transition-colors"
               >
                 {copied ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-[var(--emerald)]" />
+                    <Check className="w-4 h-4 text-[var(--emerald)]" />
                     <span>copied {PORTFOLIO_PROFILE.email}</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="w-3.5 h-3.5 text-[var(--emerald)]" />
+                    <Copy className="w-4 h-4 text-[var(--emerald)]" />
                     <span>{PORTFOLIO_PROFILE.email}</span>
                   </>
                 )}
               </button>
 
-              <div className="flex items-center gap-5 font-mono text-xs text-[var(--text-secondary)]">
+              <div className="flex items-center gap-5 font-mono text-sm text-[var(--text-secondary)]">
                 {PORTFOLIO_PROFILE.socials.map((s) => (
                   <a
                     key={s.label}

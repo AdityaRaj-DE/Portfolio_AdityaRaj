@@ -6,9 +6,10 @@ import {
   BAKED_ASCII_HEADINGS,
 } from "@/content/asciiHeadings";
 import { pondStore } from "@/components/pond/pondStore";
-import type { AsciiHeadingKey } from "@/types/portfolio";
+import type { AsciiHeadingKey, BakedAsciiGrid } from "@/types/portfolio";
 
 const NOISE_GLYPHS = ["/", "\\", "|", "=", "+", "*", "%", "#", "@"] as const;
+const DISSOLVE_DURATION_SEC = 0.68;
 
 function cellHash(gx: number, gy: number): number {
   const n = Math.sin(gx * 127.1 + gy * 311.7) * 43758.5453;
@@ -24,6 +25,7 @@ export function AsciiWordArt({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const glowRef = useRef<HTMLCanvasElement>(null);
+  const prevKeyRef = useRef<AsciiHeadingKey | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -39,8 +41,17 @@ export function AsciiWordArt({
         .getPropertyValue("--font-mono-loaded")
         .trim() || "monospace";
 
-    const pair = BAKED_ASCII_HEADINGS[headingKey];
-    let grid = pair.desktop;
+    const nextPair = BAKED_ASCII_HEADINGS[headingKey];
+    const prevPair =
+      prevKeyRef.current && prevKeyRef.current !== headingKey
+        ? BAKED_ASCII_HEADINGS[prevKeyRef.current]
+        : null;
+    prevKeyRef.current = headingKey;
+
+    let grid: BakedAsciiGrid = nextPair.desktop;
+    let outGrid: BakedAsciiGrid | null = prevPair ? prevPair.desktop : null;
+    let stageW = grid.width;
+    let stageH = grid.height;
     let gCols = 1;
     let gRows = 1;
     let gImg: ImageData | null = null;
@@ -60,15 +71,23 @@ export function AsciiWordArt({
 
     const configure = () => {
       const isMobile = window.innerWidth < 640;
-      grid = isMobile ? pair.mobile : pair.desktop;
+      grid = isMobile ? nextPair.mobile : nextPair.desktop;
+      outGrid = prevPair
+        ? isMobile
+          ? prevPair.mobile
+          : prevPair.desktop
+        : null;
+
+      stageW = outGrid ? Math.max(grid.width, outGrid.width) : grid.width;
+      stageH = outGrid ? Math.max(grid.height, outGrid.height) : grid.height;
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.floor(grid.width * dpr);
-      canvas.height = Math.floor(grid.height * dpr);
+      canvas.width = Math.floor(stageW * dpr);
+      canvas.height = Math.floor(stageH * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      gCols = Math.max(1, Math.ceil(grid.width / grid.cell));
-      gRows = Math.max(1, Math.ceil(grid.height / grid.cell));
+      gCols = Math.max(1, Math.ceil(stageW / grid.cell));
+      gRows = Math.max(1, Math.ceil(stageH / grid.cell));
       glowCanvas.width = gCols;
       glowCanvas.height = gRows;
       gImg = gctx.createImageData(gCols, gRows);
@@ -80,52 +99,74 @@ export function AsciiWordArt({
 
     const bornAtSec = performance.now() / 1000;
 
-    const drawFrame = (nowMs: number) => {
-      const { width, height, cell, cells } = grid;
-      ctx.clearRect(0, 0, width, height);
+    const drawGridCells = (
+      targetGrid: BakedAsciiGrid,
+      nowSec: number,
+      age: number,
+      tick: number,
+      box: DOMRect,
+      sx: number,
+      sy: number,
+      mode: "dissolve-out" | "reform-in",
+      writeGlow: boolean
+    ) => {
+      const { width, height, cell, cells } = targetGrid;
+      const offsetX = (stageW - width) * 0.5;
+      const offsetY = (stageH - height) * 0.5;
+      const gap = cell * 0.08;
+      const tileSize = Math.max(1.5, cell - gap * 2);
+
       ctx.font = `700 ${Math.max(2.6, cell - 0.15)}px ${monoFont}, monospace`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
-      if (gImg) {
-        gImg.data.fill(0);
-      }
-
-      const nowSec = nowMs / 1000;
-      const age = reducedMotion ? 10 : nowSec - bornAtSec;
-      const tick = Math.floor(nowSec * 22);
-      const gap = cell * 0.08;
-      const tileSize = Math.max(1.5, cell - gap * 2);
-
-      const box = canvas.getBoundingClientRect();
-      const sx = box.width > 0 ? box.width / width : 1;
-      const sy = box.height > 0 ? box.height / height : 1;
-
       for (let i = 0; i < cells.length; i++) {
         const [gx, gy, alpha, isEdge, edgeIdx] = cells[i];
-        const cx = (gx + 0.5) * cell;
-        const cy = (gy + 0.5) * cell;
+        const baseCx = offsetX + (gx + 0.5) * cell;
+        const baseCy = offsetY + (gy + 0.5) * cell;
         const h = cellHash(gx + 7, gy + 3);
-        const settle = 0.1 + h * 0.55;
+        const h2 = cellHash(gx * 3 + 11, gy * 5 + 17);
 
-        // Horizontal subtle silver-white gradient across the heading
-        const xFrac = Math.min(1, Math.max(0, cx / width));
+        let localFade = 1;
+        let drift = 0;
+        let isNoise = false;
+
+        if (mode === "dissolve-out") {
+          const outWindow = 0.16 + h * 0.38;
+          const p = Math.min(1, age / outWindow);
+          if (p >= 1) continue;
+          localFade = Math.pow(1 - p, 1.4);
+          drift = p * (4 + h2 * 10);
+          isNoise = p > 0.22;
+        } else if (!reducedMotion) {
+          const delay = outGrid ? 0.14 + h * 0.42 : 0.06 + h * 0.45;
+          const span = 0.18;
+          if (age < delay) continue;
+          const p = Math.min(1, (age - delay) / span);
+          localFade = p;
+          drift = (1 - p) * (3 + h2 * 8);
+          isNoise = p < 0.72;
+        }
+
+        const driftAngle = h2 * Math.PI * 2;
+        const cx = baseCx + Math.cos(driftAngle) * drift;
+        const cy = baseCy + Math.sin(driftAngle) * drift;
+
+        const xFrac = Math.min(1, Math.max(0, (gx * cell) / width));
         let r = 204 + xFrac * 24;
         let g = 224 + xFrac * 20;
         let b = 222 + xFrac * 20;
 
-        // Flicker-in settle animation on heading transitions
-        if (age < settle) {
+        if (isNoise) {
           const noiseIdx =
             Math.floor(cellHash(i, tick) * NOISE_GLYPHS.length) %
             NOISE_GLYPHS.length;
-          ctx.globalAlpha = 0.28 + 0.52 * (age / settle);
+          ctx.globalAlpha = localFade * 0.72;
           ctx.fillStyle = `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
           ctx.fillText(NOISE_GLYPHS[noiseIdx], cx, cy + 0.2);
           continue;
         }
 
-        // Viewport coordinates to query live pond caustics & koi underneath
         const px = box.left + cx * sx;
         const py = box.top + cy * sy;
 
@@ -141,55 +182,103 @@ export function AsciiWordArt({
         const l = Math.max(0, Math.min(1, (rawLight - 0.54) / 0.46));
         const L = l * l * (3 - 2 * l);
 
-        // Brighten toward sunlit white where water caustics cross the cell
         r += (255 - r) * 0.48 * L;
         g += (255 - g) * 0.48 * L;
         b += (255 - b) * 0.48 * L;
 
         const fillRgb = `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
 
-        // Soft pond drop shadow underneath
-        ctx.globalAlpha = 0.34 * Math.min(1, alpha * 1.2);
+        // Soft pond drop shadow
+        ctx.globalAlpha = 0.34 * Math.min(1, alpha * 1.2) * localFade;
         ctx.fillStyle = "#01090b";
         if (isEdge === 0) {
-          ctx.fillRect(cx - tileSize * 0.5 + 1.5, cy - tileSize * 0.5 + 1.5, tileSize, tileSize);
+          ctx.fillRect(
+            cx - tileSize * 0.5 + 1.5,
+            cy - tileSize * 0.5 + 1.5,
+            tileSize,
+            tileSize
+          );
         } else {
           ctx.fillText(ASCII_EDGE_GLYPHS[edgeIdx], cx + 1.5, cy + 1.8);
         }
 
         if (isEdge === 0 && alpha >= 0.62) {
-          // Bright mosaic tile + engraved dark-water glyph pressed inside
           ctx.globalAlpha =
-            0.66 + 0.24 * Math.min(1, (alpha - 0.62) / 0.32) + 0.08 * w + 0.1 * L;
+            (0.66 +
+              0.24 * Math.min(1, (alpha - 0.62) / 0.32) +
+              0.08 * w +
+              0.1 * L) *
+            localFade;
           ctx.fillStyle = fillRgb;
-          ctx.fillRect(cx - tileSize * 0.5, cy - tileSize * 0.5, tileSize, tileSize);
+          ctx.fillRect(
+            cx - tileSize * 0.5,
+            cy - tileSize * 0.5,
+            tileSize,
+            tileSize
+          );
 
           const innerChar = alpha > 0.88 ? (h < 0.5 ? "#" : "@") : "%";
-          ctx.globalAlpha = 0.26;
+          ctx.globalAlpha = 0.26 * localFade;
           ctx.fillStyle = "#061b1f";
           ctx.fillText(innerChar, cx, cy + 0.25);
         } else if (isEdge === 1) {
-          // Crisp directional contour glyph
-          ctx.globalAlpha = Math.min(1, 0.52 + alpha * 0.42 + 0.28 * L);
+          ctx.globalAlpha =
+            Math.min(1, 0.52 + alpha * 0.42 + 0.28 * L) * localFade;
           ctx.fillStyle = fillRgb;
           ctx.fillText(ASCII_EDGE_GLYPHS[edgeIdx], cx, cy + 0.25);
         } else {
-          ctx.globalAlpha = 0.82;
+          ctx.globalAlpha = 0.82 * localFade;
           ctx.fillStyle = fillRgb;
           ctx.fillText(alpha > 0.38 ? "+" : ":", cx, cy + 0.25);
         }
 
-        // Write into 1-px-per-cell behind-text glow canvas
-        if (gImg && gx >= 0 && gx < gCols && gy >= 0 && gy < gRows) {
-          const q = (gy * gCols + gx) * 4;
-          const ga =
-            (alpha >= 0.62 ? 1 : alpha) * (0.14 + 0.62 * w + 0.34 * L);
-          gImg.data[q] = Math.round(r);
-          gImg.data[q + 1] = Math.round(g);
-          gImg.data[q + 2] = Math.round(b);
-          gImg.data[q + 3] = Math.min(255, Math.round(ga * 255));
+        if (writeGlow && gImg) {
+          const ggx = Math.floor(cx / grid.cell);
+          const ggy = Math.floor(cy / grid.cell);
+          if (ggx >= 0 && ggx < gCols && ggy >= 0 && ggy < gRows) {
+            const q = (ggy * gCols + ggx) * 4;
+            const ga =
+              (alpha >= 0.62 ? 1 : alpha) *
+              (0.14 + 0.62 * w + 0.34 * L) *
+              localFade;
+            gImg.data[q] = Math.round(r);
+            gImg.data[q + 1] = Math.round(g);
+            gImg.data[q + 2] = Math.round(b);
+            gImg.data[q + 3] = Math.min(255, Math.round(ga * 255));
+          }
         }
       }
+    };
+
+    const drawFrame = (nowMs: number) => {
+      ctx.clearRect(0, 0, stageW, stageH);
+      if (gImg) {
+        gImg.data.fill(0);
+      }
+
+      const nowSec = nowMs / 1000;
+      const age = reducedMotion ? 10 : nowSec - bornAtSec;
+      const tick = Math.floor(nowSec * 22);
+
+      const box = canvas.getBoundingClientRect();
+      const sx = box.width > 0 ? box.width / stageW : 1;
+      const sy = box.height > 0 ? box.height / stageH : 1;
+
+      if (outGrid && !reducedMotion && age < DISSOLVE_DURATION_SEC) {
+        drawGridCells(
+          outGrid,
+          nowSec,
+          age,
+          tick,
+          box,
+          sx,
+          sy,
+          "dissolve-out",
+          false
+        );
+      }
+
+      drawGridCells(grid, nowSec, age, tick, box, sx, sy, "reform-in", true);
 
       if (gImg) {
         gctx.putImageData(gImg, 0, 0);
