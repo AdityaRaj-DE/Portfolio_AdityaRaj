@@ -1,8 +1,10 @@
 import type {
   KoiEntity,
   PondStateSnapshot,
+  RectBox,
 } from "@/types/pond";
 import { KOI_PALETTES, POND_CONFIG } from "../pondConfig";
+import { pondStore } from "../pondStore";
 import { drawPondFoliage } from "./foliage";
 import { drawLilyPads } from "./lilypads";
 import type { PondWorld } from "./pond";
@@ -78,10 +80,94 @@ function getPatchColor(
   return { fill: palette.base, glyphSet: ASCII_MID, isPatch: false };
 }
 
+const hexRgbCache = new Map<string, [number, number, number]>();
+
+function parseHexRgb(hex: string): [number, number, number] {
+  const cached = hexRgbCache.get(hex);
+  if (cached) return cached;
+  const clean = hex.startsWith("#") ? hex.slice(1) : hex;
+  const r = parseInt(clean.slice(0, 2), 16) || 240;
+  const g = parseInt(clean.slice(2, 4), 16) || 120;
+  const b = parseInt(clean.slice(4, 6), 16) || 60;
+  const rgb: [number, number, number] = [r, g, b];
+  hexRgbCache.set(hex, rgb);
+  return rgb;
+}
+
+function dimAt(box: RectBox | null, x: number, y: number): number {
+  if (!box) return 1;
+  const dx = Math.max(box.left - x, 0, x - box.right);
+  const dy = Math.max(box.top - y, 0, y - box.bottom);
+  const d = Math.hypot(dx, dy);
+  const pad = 36;
+  if (d >= pad) return 1;
+  const t = d / pad;
+  const s = t * t * (3 - 2 * t);
+  return 0.14 + 0.86 * s;
+}
+
+/**
+ * Samples the RGB color & blend weight of the shallowest koi underneath (px, py)
+ * so ASCII headings can absorb the color of koi swimming beneath them.
+ */
+export function sampleKoiTintAt(
+  world: PondWorld,
+  px: number,
+  py: number,
+  out: [number, number, number, number]
+): boolean {
+  let bestDepth = 2;
+  let found = false;
+
+  for (let k = 0; k < world.kois.length; k++) {
+    const koi = world.kois[k];
+    if (koi.depth >= bestDepth) continue;
+
+    const segs = koi.renderSegments;
+    const scale = 1 - koi.depth * 0.24;
+    const maxHalfWidth = koi.length * POND_CONFIG.size.widthRatio * scale;
+
+    // Quick bounding check around mid-body before checking segments
+    const mid = segs[Math.floor(segs.length * 0.45)];
+    if (Math.hypot(px - mid.x, py - mid.y) > koi.length * 0.65) continue;
+
+    let bestDist = 1e9;
+    let bestIdx = 0;
+    for (let s = 0; s < segs.length; s++) {
+      const d = Math.hypot(px - segs[s].x, py - segs[s].y);
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = s;
+      }
+    }
+
+    const u = bestIdx / Math.max(1, segs.length - 1);
+    const hw = getBodyWidthAt(u, maxHalfWidth) * 1.18;
+    if (bestDist <= hw) {
+      const seg = segs[bestIdx];
+      const lat =
+        (-Math.sin(seg.angle) * (px - seg.x) +
+          Math.cos(seg.angle) * (py - seg.y)) /
+        Math.max(1, hw);
+      const { fill } = getPatchColor(koi, u, Math.max(-1, Math.min(1, lat)));
+      const [r, g, b] = parseHexRgb(fill);
+      bestDepth = koi.depth;
+      out[0] = r;
+      out[1] = g;
+      out[2] = b;
+      out[3] = Math.max(0.32, 0.92 - koi.depth * 0.48);
+      found = true;
+    }
+  }
+
+  return found;
+}
+
 function drawAsciiKoi(
   ctx: CanvasRenderingContext2D,
   koi: KoiEntity,
-  snapshot: PondStateSnapshot
+  snapshot: PondStateSnapshot,
+  headingBox: RectBox | null
 ) {
   const palette = KOI_PALETTES[koi.pattern];
   const scale = 1 - koi.depth * 0.24;
@@ -118,9 +204,10 @@ function drawAsciiKoi(
     for (let k = -steps; k <= steps; k++) {
       const gx = Math.round((sx + px * k * cell) / cell) * cell;
       const gy = Math.round((sy + py * k * cell) / cell) * cell;
-      ctx.globalAlpha = shadowAlpha * 0.55;
+      const d = dimAt(headingBox, gx, gy);
+      ctx.globalAlpha = shadowAlpha * 0.55 * d;
       ctx.fillRect(gx - cell * 0.46, gy - cell * 0.46, cell * 0.92, cell * 0.92);
-      ctx.globalAlpha = shadowAlpha;
+      ctx.globalAlpha = shadowAlpha * d;
       ctx.fillText(Math.abs(k) < steps * 0.5 ? ":" : ".", gx, gy);
     }
   }
@@ -151,12 +238,13 @@ function drawAsciiKoi(
         const fy = baseY + Math.sin(finAngle) * r + Math.cos(finAngle) * w;
         const gx = Math.round(fx / cell) * cell;
         const gy = Math.round(fy / cell) * cell;
+        const d = dimAt(headingBox, gx, gy);
 
         ctx.fillStyle = palette.fin;
-        ctx.globalAlpha = alpha * (0.28 * (1 - t * 0.45));
+        ctx.globalAlpha = alpha * (0.28 * (1 - t * 0.45)) * d;
         ctx.fillRect(gx - cell * 0.46, gy - cell * 0.46, cell * 0.92, cell * 0.92);
 
-        ctx.globalAlpha = alpha * (0.85 - t * 0.25);
+        ctx.globalAlpha = alpha * (0.85 - t * 0.25) * d;
         const ch = t > 0.72 ? "~" : side > 0 ? "/" : "\\";
         ctx.fillText(ch, gx, gy);
       }
@@ -185,12 +273,13 @@ function drawAsciiKoi(
       const ty = tail.y + Math.sin(tailAngle) * r + Math.cos(tailAngle) * w;
       const gx = Math.round(tx / cell) * cell;
       const gy = Math.round(ty / cell) * cell;
+      const d = dimAt(headingBox, gx, gy);
 
       ctx.fillStyle = palette.fin;
-      ctx.globalAlpha = alpha * (0.26 * (1 - t * 0.4));
+      ctx.globalAlpha = alpha * (0.26 * (1 - t * 0.4)) * d;
       ctx.fillRect(gx - cell * 0.46, gy - cell * 0.46, cell * 0.92, cell * 0.92);
 
-      ctx.globalAlpha = alpha * (0.88 - t * 0.25);
+      ctx.globalAlpha = alpha * (0.88 - t * 0.25) * d;
       const ch = t > 0.75 ? "~" : Math.abs(w) > forkHalf * 0.5 ? "/" : "=";
       ctx.fillText(ch, gx, gy);
     }
@@ -228,10 +317,11 @@ function drawAsciiKoi(
       const vNorm = hw > 0 ? dist / hw : 0;
       const edgeFactor = Math.abs(vNorm);
       const { fill, glyphSet, isPatch } = getPatchColor(koi, u, vNorm);
+      const d = dimAt(headingBox, gx, gy);
 
       // Subtle tinted cell backing so patches & silhouette read vividly over deep teal
       ctx.fillStyle = fill;
-      ctx.globalAlpha = alpha * (edgeFactor > 0.82 ? 0.16 : 0.28);
+      ctx.globalAlpha = alpha * (edgeFactor > 0.82 ? 0.16 : 0.28) * d;
       ctx.fillRect(gx - cell * 0.48, gy - cell * 0.48, cell * 0.96, cell * 0.96);
 
       // Choose ASCII character by dorsal density vs edge lightness
@@ -245,7 +335,7 @@ function drawAsciiKoi(
         char = pool[(i * 3 + Math.abs(j) + koi.id) % pool.length];
       }
 
-      ctx.globalAlpha = alpha * (edgeFactor > 0.85 ? 0.72 : 0.96);
+      ctx.globalAlpha = alpha * (edgeFactor > 0.85 ? 0.72 : 0.96) * d;
       ctx.fillStyle = fill;
       ctx.fillText(char, gx, gy);
     }
@@ -269,7 +359,8 @@ function drawAsciiKoi(
           cell
       ) * cell;
 
-    ctx.globalAlpha = alpha;
+    const d = dimAt(headingBox, ex, ey);
+    ctx.globalAlpha = alpha * d;
     ctx.fillStyle = palette.eye;
     ctx.fillRect(ex - cell * 0.45, ey - cell * 0.45, cell * 0.9, cell * 0.9);
     ctx.fillStyle = "#ffffff";
@@ -394,10 +485,11 @@ export function renderPond(
     ctx.restore();
   }
 
-  // All koi swim UNDER lily pads (deepest-first)
+  // All koi swim UNDER lily pads (deepest-first), dimming softly beneath headings
+  const headingBox = pondStore.getHeadingBox();
   const sortedKoi = [...world.kois].sort((a, b) => b.depth - a.depth);
   for (const koi of sortedKoi) {
-    drawAsciiKoi(ctx, koi, snapshot);
+    drawAsciiKoi(ctx, koi, snapshot, headingBox);
   }
 
   // High-detail ASCII lily pads float above koi and cast shadows onto water/fish

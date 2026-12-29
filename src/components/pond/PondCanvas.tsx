@@ -15,7 +15,8 @@ import {
   triggerHappyProjectKoi,
   type PondWorld,
 } from "./engine/pond";
-import { renderPond } from "./engine/render";
+import { renderPond, sampleKoiTintAt } from "./engine/render";
+import { sampleWaterCausticLight } from "./engine/water";
 import type { RectBox } from "@/types/pond";
 
 function isInteractiveTarget(target: EventTarget | null): boolean {
@@ -76,6 +77,18 @@ export function PondCanvas() {
     };
 
     configureSize();
+
+    pondStore.registerSamplers({
+      sampleLight: (x, y) => {
+        return worldRef.current
+          ? sampleWaterCausticLight(x, y, performance.now() / 1000)
+          : 0;
+      },
+      sampleKoiTint: (x, y, out) => {
+        const w = worldRef.current;
+        return w ? sampleKoiTintAt(w, x, y, out) : false;
+      },
+    });
 
     const unsubCmd = pondStore.subscribeCommands((cmd) => {
       const world = worldRef.current;
@@ -280,6 +293,7 @@ export function PondCanvas() {
         window.removeEventListener("click", onClick);
         window.removeEventListener("contextmenu", onContextMenu);
         window.removeEventListener("keydown", onKeyDown);
+        pondStore.registerSamplers(null);
       };
     }
 
@@ -288,6 +302,7 @@ export function PondCanvas() {
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
       unsubCmd();
+      pondStore.registerSamplers(null);
       window.removeEventListener("resize", configureSize);
       window.removeEventListener("scroll", refreshAvoidRects);
       window.removeEventListener("pointerdown", onPointerDown);

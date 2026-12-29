@@ -5,9 +5,15 @@ import {
   ASCII_EDGE_GLYPHS,
   BAKED_ASCII_HEADINGS,
 } from "@/content/asciiHeadings";
+import { pondStore } from "@/components/pond/pondStore";
 import type { AsciiHeadingKey } from "@/types/portfolio";
 
-const INTERIOR_GLYPHS = ["@", "#", "%", "=", "+"] as const;
+const NOISE_GLYPHS = ["/", "\\", "|", "=", "+", "*", "%", "#", "@"] as const;
+
+function cellHash(gx: number, gy: number): number {
+  const n = Math.sin(gx * 127.1 + gy * 311.7) * 43758.5453;
+  return n - Math.floor(n);
+}
 
 export function AsciiWordArt({
   headingKey,
@@ -17,12 +23,15 @@ export function AsciiWordArt({
   reducedMotion: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const glowRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    const glowCanvas = glowRef.current;
+    if (!canvas || !glowCanvas) return;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    const gctx = glowCanvas.getContext("2d");
+    if (!ctx || !gctx) return;
 
     const monoFont =
       window
@@ -32,6 +41,22 @@ export function AsciiWordArt({
 
     const pair = BAKED_ASCII_HEADINGS[headingKey];
     let grid = pair.desktop;
+    let gCols = 1;
+    let gRows = 1;
+    let gImg: ImageData | null = null;
+    const koiTintOut: [number, number, number, number] = [0, 0, 0, 0];
+
+    const syncHeadingBox = () => {
+      const r = canvas.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        pondStore.setHeadingBox({
+          left: r.left,
+          top: r.top,
+          right: r.right,
+          bottom: r.bottom,
+        });
+      }
+    };
 
     const configure = () => {
       const isMobile = window.innerWidth < 640;
@@ -41,61 +66,135 @@ export function AsciiWordArt({
       canvas.width = Math.floor(grid.width * dpr);
       canvas.height = Math.floor(grid.height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      gCols = Math.max(1, Math.ceil(grid.width / grid.cell));
+      gRows = Math.max(1, Math.ceil(grid.height / grid.cell));
+      glowCanvas.width = gCols;
+      glowCanvas.height = gRows;
+      gImg = gctx.createImageData(gCols, gRows);
+
+      window.requestAnimationFrame(syncHeadingBox);
     };
 
     configure();
 
+    const bornAtSec = performance.now() / 1000;
+
     const drawFrame = (nowMs: number) => {
       const { width, height, cell, cells } = grid;
       ctx.clearRect(0, 0, width, height);
-      ctx.font = `600 ${Math.max(2.6, cell - 0.3)}px ${monoFont}, monospace`;
+      ctx.font = `700 ${Math.max(2.6, cell - 0.15)}px ${monoFont}, monospace`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
-      const t = reducedMotion ? 0 : nowMs / 1000;
-      const tileSize = Math.max(1.6, cell - 0.85);
-      const halfTile = tileSize * 0.5;
+      if (gImg) {
+        gImg.data.fill(0);
+      }
+
+      const nowSec = nowMs / 1000;
+      const age = reducedMotion ? 10 : nowSec - bornAtSec;
+      const tick = Math.floor(nowSec * 22);
+      const gap = cell * 0.08;
+      const tileSize = Math.max(1.5, cell - gap * 2);
+
+      const box = canvas.getBoundingClientRect();
+      const sx = box.width > 0 ? box.width / width : 1;
+      const sy = box.height > 0 ? box.height / height : 1;
 
       for (let i = 0; i < cells.length; i++) {
         const [gx, gy, alpha, isEdge, edgeIdx] = cells[i];
         const cx = (gx + 0.5) * cell;
         const cy = (gy + 0.5) * cell;
+        const h = cellHash(gx + 7, gy + 3);
+        const settle = 0.1 + h * 0.55;
 
-        // Slow diagonal sunlight sheen + subtle top-left pond lighting
-        const wave = 0.5 + 0.5 * Math.sin(gx * 0.065 - t * 0.44 + gy * 0.045);
-        const glint = Math.pow(wave, 2.2);
-        const shade = 0.58 + glint * 0.42;
+        // Horizontal subtle silver-white gradient across the heading
+        const xFrac = Math.min(1, Math.max(0, cx / width));
+        let r = 204 + xFrac * 24;
+        let g = 224 + xFrac * 20;
+        let b = 222 + xFrac * 20;
 
-        // Soft pond drop shadow matching koi & lily pad lighting
-        ctx.fillStyle = "rgba(2, 12, 14, 0.34)";
-        if (isEdge === 0) {
-          ctx.fillRect(cx - halfTile + 1.5, cy - halfTile + 1.5, tileSize, tileSize);
-        } else {
-          ctx.fillText(ASCII_EDGE_GLYPHS[edgeIdx], cx + 1.5, cy + 2);
+        // Flicker-in settle animation on heading transitions
+        if (age < settle) {
+          const noiseIdx =
+            Math.floor(cellHash(i, tick) * NOISE_GLYPHS.length) %
+            NOISE_GLYPHS.length;
+          ctx.globalAlpha = 0.28 + 0.52 * (age / settle);
+          ctx.fillStyle = `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+          ctx.fillText(NOISE_GLYPHS[noiseIdx], cx, cy + 0.2);
+          continue;
         }
 
-        if (isEdge === 0) {
-          // Delicate mosaic tile tinted in cool pond-white -> bright silver-white
-          const tileAlpha = (0.34 + glint * 0.36) * alpha;
-          const r = Math.round(196 + glint * 54);
-          const g = Math.round(224 + glint * 30);
-          const b = Math.round(218 + glint * 34);
-          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${tileAlpha.toFixed(2)})`;
-          ctx.fillRect(cx - halfTile, cy - halfTile, tileSize, tileSize);
+        // Viewport coordinates to query live pond caustics & koi underneath
+        const px = box.left + cx * sx;
+        const py = box.top + cy * sy;
 
-          const glyphIdx =
-            Math.floor((1 - shade) * 3.5 + ((gx + gy) % 2)) %
-            INTERIOR_GLYPHS.length;
-          const glyphAlpha = 0.56 + glint * 0.34;
-          ctx.fillStyle = `rgba(244, 252, 250, ${glyphAlpha.toFixed(2)})`;
-          ctx.fillText(INTERIOR_GLYPHS[glyphIdx], cx, cy + 0.3);
+        const hasKoi = pondStore.sampleKoiTint(px, py, koiTintOut);
+        const w = hasKoi ? Math.min(1, koiTintOut[3] * 1.15) : 0;
+        if (hasKoi) {
+          r += (koiTintOut[0] - r) * w;
+          g += (koiTintOut[1] - g) * w;
+          b += (koiTintOut[2] - b) * w;
+        }
+
+        const rawLight = reducedMotion ? 0 : pondStore.samplePondLight(px, py);
+        const l = Math.max(0, Math.min(1, (rawLight - 0.54) / 0.46));
+        const L = l * l * (3 - 2 * l);
+
+        // Brighten toward sunlit white where water caustics cross the cell
+        r += (255 - r) * 0.48 * L;
+        g += (255 - g) * 0.48 * L;
+        b += (255 - b) * 0.48 * L;
+
+        const fillRgb = `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+
+        // Soft pond drop shadow underneath
+        ctx.globalAlpha = 0.34 * Math.min(1, alpha * 1.2);
+        ctx.fillStyle = "#01090b";
+        if (isEdge === 0) {
+          ctx.fillRect(cx - tileSize * 0.5 + 1.5, cy - tileSize * 0.5 + 1.5, tileSize, tileSize);
         } else {
-          // Crisp directional ASCII edge outline
-          const edgeAlpha = (0.52 + glint * 0.36) * Math.min(1, alpha * 1.3);
-          ctx.fillStyle = `rgba(232, 246, 242, ${edgeAlpha.toFixed(2)})`;
-          ctx.fillText(ASCII_EDGE_GLYPHS[edgeIdx], cx, cy + 0.3);
+          ctx.fillText(ASCII_EDGE_GLYPHS[edgeIdx], cx + 1.5, cy + 1.8);
+        }
+
+        if (isEdge === 0 && alpha >= 0.62) {
+          // Bright mosaic tile + engraved dark-water glyph pressed inside
+          ctx.globalAlpha =
+            0.66 + 0.24 * Math.min(1, (alpha - 0.62) / 0.32) + 0.08 * w + 0.1 * L;
+          ctx.fillStyle = fillRgb;
+          ctx.fillRect(cx - tileSize * 0.5, cy - tileSize * 0.5, tileSize, tileSize);
+
+          const innerChar = alpha > 0.88 ? (h < 0.5 ? "#" : "@") : "%";
+          ctx.globalAlpha = 0.26;
+          ctx.fillStyle = "#061b1f";
+          ctx.fillText(innerChar, cx, cy + 0.25);
+        } else if (isEdge === 1) {
+          // Crisp directional contour glyph
+          ctx.globalAlpha = Math.min(1, 0.52 + alpha * 0.42 + 0.28 * L);
+          ctx.fillStyle = fillRgb;
+          ctx.fillText(ASCII_EDGE_GLYPHS[edgeIdx], cx, cy + 0.25);
+        } else {
+          ctx.globalAlpha = 0.82;
+          ctx.fillStyle = fillRgb;
+          ctx.fillText(alpha > 0.38 ? "+" : ":", cx, cy + 0.25);
+        }
+
+        // Write into 1-px-per-cell behind-text glow canvas
+        if (gImg && gx >= 0 && gx < gCols && gy >= 0 && gy < gRows) {
+          const q = (gy * gCols + gx) * 4;
+          const ga =
+            (alpha >= 0.62 ? 1 : alpha) * (0.14 + 0.62 * w + 0.34 * L);
+          gImg.data[q] = Math.round(r);
+          gImg.data[q + 1] = Math.round(g);
+          gImg.data[q + 2] = Math.round(b);
+          gImg.data[q + 3] = Math.min(255, Math.round(ga * 255));
         }
       }
+
+      if (gImg) {
+        gctx.putImageData(gImg, 0, 0);
+      }
+      ctx.globalAlpha = 1;
     };
 
     if (reducedMotion) {
@@ -105,7 +204,10 @@ export function AsciiWordArt({
       };
       drawFrame(0);
       window.addEventListener("resize", onResize);
-      return () => window.removeEventListener("resize", onResize);
+      return () => {
+        pondStore.setHeadingBox(null);
+        window.removeEventListener("resize", onResize);
+      };
     }
 
     let rafId = 0;
@@ -119,17 +221,23 @@ export function AsciiWordArt({
     rafId = window.requestAnimationFrame(loop);
 
     return () => {
+      pondStore.setHeadingBox(null);
       window.removeEventListener("resize", onResize);
       window.cancelAnimationFrame(rafId);
     };
   }, [headingKey, reducedMotion]);
 
   return (
-    <div className="flex justify-center items-center pointer-events-none">
+    <div className="relative inline-flex justify-center items-center pointer-events-none">
+      <canvas
+        ref={glowRef}
+        aria-hidden="true"
+        className="ascii-mark-glow absolute inset-0 w-full h-full pointer-events-none"
+      />
       <canvas
         ref={canvasRef}
         aria-hidden="true"
-        className="max-w-full h-auto"
+        className="relative max-w-full h-auto"
       />
     </div>
   );

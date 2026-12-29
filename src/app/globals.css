@@ -78,6 +78,12 @@ body {
   background: transparent;
 }
 
+.ascii-mark-glow {
+  filter: blur(11px);
+  opacity: 0.85;
+  image-rendering: auto;
+}
+
 @keyframes padFloat {
   0%,
   100% {

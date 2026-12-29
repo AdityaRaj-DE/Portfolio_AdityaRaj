@@ -66,6 +66,35 @@ function getFields(): { a: Float32Array; b: Float32Array } {
   return { a: cachedFieldA, b: cachedFieldB };
 }
 
+/**
+ * Samples live water caustic intensity (0..1) at a viewport coordinate (px, py)
+ * using the same counter-drifting Voronoi fields drawn on the pond surface.
+ */
+export function sampleWaterCausticLight(
+  px: number,
+  py: number,
+  nowSec: number
+): number {
+  const { a: fieldA, b: fieldB } = getFields();
+  const cosR = 0.848;
+  const sinR = 0.53;
+  const waveX = Math.sin(nowSec * 0.85 + py * 0.022) * 8;
+  const waveY = Math.cos(nowSec * 0.72 + px * 0.018) * 7;
+
+  const ax = (px + waveX) * 0.82 + nowSec * 4.5;
+  const ay = (py + waveY) * 0.82 - nowSec * 3.6;
+
+  const rx = px * cosR - py * sinR;
+  const ry = px * sinR + py * cosR;
+  const bx = rx * 0.76 - nowSec * 4.0 + 91;
+  const by = ry * 0.76 + nowSec * 4.4 + 47;
+
+  const vA = sampleField(fieldA, ax, ay);
+  const vB = sampleField(fieldB, bx, by);
+  const raw = clamp(vA * 0.56 + vB * 0.56 + Math.sqrt(vA * vB) * 0.45, 0, 1);
+  return raw;
+}
+
 function sampleField(field: Float32Array, x: number, y: number): number {
   const xi = ((Math.floor(x) % FIELD_SIZE) + FIELD_SIZE) % FIELD_SIZE;
   const yi = ((Math.floor(y) % FIELD_SIZE) + FIELD_SIZE) % FIELD_SIZE;

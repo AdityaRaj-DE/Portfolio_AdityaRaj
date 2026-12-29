@@ -2,10 +2,23 @@ import type {
   PondMood,
   PondStateSnapshot,
   PondWaterTheme,
+  RectBox,
 } from "@/types/pond";
 import type { DomainId, SimulationId } from "@/types/portfolio";
 
 type Listener = () => void;
+
+interface PondSamplers {
+  sampleLight: (x: number, y: number) => number;
+  sampleKoiTint: (
+    x: number,
+    y: number,
+    out: [number, number, number, number]
+  ) => boolean;
+}
+
+let headingBox: RectBox | null = null;
+let activeSamplers: PondSamplers | null = null;
 
 type PondCommand =
   | { type: "feed"; x: number; y: number }
@@ -130,5 +143,29 @@ export const pondStore = {
       emitState();
     }
     emitCommand({ type: "happy", projectId });
+  },
+
+  setHeadingBox(box: RectBox | null) {
+    headingBox = box;
+  },
+
+  getHeadingBox(): RectBox | null {
+    return headingBox;
+  },
+
+  registerSamplers(samplers: PondSamplers | null) {
+    activeSamplers = samplers;
+  },
+
+  samplePondLight(x: number, y: number): number {
+    return activeSamplers ? activeSamplers.sampleLight(x, y) : 0;
+  },
+
+  sampleKoiTint(
+    x: number,
+    y: number,
+    out: [number, number, number, number]
+  ): boolean {
+    return activeSamplers ? activeSamplers.sampleKoiTint(x, y, out) : false;
   },
 };
