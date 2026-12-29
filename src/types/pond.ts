@@ -189,6 +189,7 @@ export interface PondStateSnapshot {
   activeDomain: DomainId;
   activeSkill: string;
   activeProject: SimulationId;
+  openProject: SimulationId | null;
   calmnessBoost: number;
   paused: boolean;
   waterTheme: PondWaterTheme;

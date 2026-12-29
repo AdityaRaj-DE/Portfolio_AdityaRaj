@@ -6,6 +6,7 @@ export type AsciiHeadingKey =
   | "hello"
   | "intro"
   | "skills"
+  | "projects"
   | "dotup"
   | "banking"
   | "ridehive"

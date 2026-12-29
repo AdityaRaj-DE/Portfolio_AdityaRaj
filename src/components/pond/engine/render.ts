@@ -390,6 +390,17 @@ export function renderPond(
   nowSec: number
 ) {
   const palette = POND_CONFIG.waterThemes[snapshot.waterTheme];
+  const hasZoom = world.cameraZoom > 1.001;
+
+  if (hasZoom) {
+    ctx.fillStyle = palette.edge;
+    ctx.fillRect(0, 0, world.width, world.height);
+    ctx.save();
+    ctx.translate(world.width * 0.5, world.height * 0.5);
+    ctx.scale(world.cameraZoom, world.cameraZoom);
+    ctx.translate(-world.cameraX, -world.cameraY);
+  }
+
   drawPondWater(ctx, world, palette, nowSec);
 
   // Organic broken ASCII wave-packet ripples & V-shaped fish wakes (no rigid circles)
@@ -493,10 +504,22 @@ export function renderPond(
   }
 
   // High-detail ASCII lily pads float above koi (dipping during Skills/Projects)
+  const hideProjectLabel =
+    world.cameraZoom > 1.15 ? snapshot.openProject : null;
   drawLilyPads(ctx, world.pads, nowSec, world.decorativePadPresence);
   drawLilyPads(ctx, world.skillPads, nowSec, world.skillPadPresence);
-  drawLilyPads(ctx, world.projectPads, nowSec, world.projectPadPresence);
+  drawLilyPads(
+    ctx,
+    world.projectPads,
+    nowSec,
+    world.projectPadPresence,
+    hideProjectLabel
+  );
 
   // Surrounding ASCII rocks & overhanging bushes sit above lily pads
   drawPondFoliage(ctx, world.obstacles, nowSec);
+
+  if (hasZoom) {
+    ctx.restore();
+  }
 }

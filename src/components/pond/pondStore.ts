@@ -34,6 +34,7 @@ let state: PondStateSnapshot = {
   activeDomain: "backend",
   activeSkill: "TypeScript",
   activeProject: "dotup",
+  openProject: null,
   calmnessBoost: 0,
   paused: false,
   waterTheme: 1,
@@ -70,7 +71,11 @@ export const pondStore = {
 
   setMood(mood: PondMood) {
     if (state.mood === mood) return;
-    state = { ...state, mood };
+    state = {
+      ...state,
+      mood,
+      openProject: mood === "projects" ? state.openProject : null,
+    };
     emitState();
   },
 
@@ -89,6 +94,16 @@ export const pondStore = {
   setActiveProject(activeProject: SimulationId) {
     if (state.activeProject === activeProject) return;
     state = { ...state, activeProject };
+    emitState();
+  },
+
+  setOpenProject(openProject: SimulationId | null) {
+    if (state.openProject === openProject) return;
+    state = {
+      ...state,
+      openProject,
+      activeProject: openProject ?? state.activeProject,
+    };
     emitState();
   },
 

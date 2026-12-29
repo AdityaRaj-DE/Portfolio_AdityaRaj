@@ -300,12 +300,20 @@ export function drawPondWater(
   nowSec: number
 ) {
   const { width, height } = world;
+  const z = world.cameraZoom || 1;
+  const halfW = (width * 0.5) / z;
+  const halfH = (height * 0.5) / z;
+  const viewLeft = Math.min(0, world.cameraX - halfW - 24);
+  const viewTop = Math.min(0, world.cameraY - halfH - 24);
+  const viewRight = Math.max(width, world.cameraX + halfW + 24);
+  const viewBottom = Math.max(height, world.cameraY + halfH + 24);
+
   const sunX = width * 0.64;
   const sunY = height * 0.44;
   const maxDim = Math.max(width, height);
   const minDim = Math.min(width, height);
 
-  // 1. Deep teal -> sunlit turquoise radial depth base
+  // 1. Deep teal -> sunlit turquoise radial depth base (covers overscanned zoomed view)
   const grad = ctx.createRadialGradient(
     sunX,
     sunY,
@@ -319,12 +327,34 @@ export function drawPondWater(
   grad.addColorStop(1, palette.edge);
 
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, width, height);
+  ctx.fillRect(viewLeft, viewTop, viewRight - viewLeft, viewBottom - viewTop);
 
-  // 2. Submerged mossy pond floor & clustered river stones/pebbles
+  // 2. Submerged mossy pond floor & clustered river stones/pebbles (mirrored seamlessly past edges)
   if (typeof document !== "undefined") {
     const floor = getPondFloorCanvas(width, height);
-    ctx.drawImage(floor, 0, 0);
+    const startTileX = Math.floor(viewLeft / width);
+    const endTileX = Math.floor((viewRight - 1) / width);
+    const startTileY = Math.floor(viewTop / height);
+    const endTileY = Math.floor((viewBottom - 1) / height);
+
+    for (let ty = startTileY; ty <= endTileY; ty++) {
+      for (let tx = startTileX; tx <= endTileX; tx++) {
+        const flipX = Math.abs(tx) % 2 === 1;
+        const flipY = Math.abs(ty) % 2 === 1;
+        if (!flipX && !flipY) {
+          ctx.drawImage(floor, tx * width, ty * height);
+        } else {
+          ctx.save();
+          ctx.translate(
+            tx * width + (flipX ? width : 0),
+            ty * height + (flipY ? height : 0)
+          );
+          ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
+          ctx.drawImage(floor, 0, 0);
+          ctx.restore();
+        }
+      }
+    }
   }
 
   // 3. Soft dappled sunlight patches
@@ -367,11 +397,13 @@ export function drawPondWater(
   }
   ctx.restore();
 
-  // 5. Fine, clustered ASCII interference caustic web + waving glints (scaled 25% finer)
+  // 5. Fine, clustered ASCII interference caustic web + waving glints (covers zoomed view)
   const { a: fieldA, b: fieldB } = getFields();
   const cell = world.lowDetailMode ? 11 : world.isMobile ? 8 : 6;
-  const cols = Math.ceil(width / cell);
-  const rows = Math.ceil(height / cell);
+  const colStart = Math.floor(viewLeft / cell);
+  const colEnd = Math.ceil(viewRight / cell);
+  const rowStart = Math.floor(viewTop / cell);
+  const rowEnd = Math.ceil(viewBottom / cell);
 
   // Counter-rotating / counter-drifting coordinates so caustics morph in place
   const cosR = 0.848; // ~32 deg
@@ -390,11 +422,11 @@ export function drawPondWater(
   const midThresh = 0.38;
   const faintThresh = 0.25;
 
-  for (let r = 0; r < rows; r++) {
+  for (let r = rowStart; r < rowEnd; r++) {
     const py = r * cell + cell * 0.5;
     const waveX = Math.sin(nowSec * 0.85 + py * 0.022) * 8;
 
-    for (let c = 0; c < cols; c++) {
+    for (let c = colStart; c < colEnd; c++) {
       const px = c * cell + cell * 0.5;
       const waveY = Math.cos(nowSec * 0.72 + px * 0.018) * 7;
 

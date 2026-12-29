@@ -10,6 +10,7 @@ import {
   dropFood,
   handleWaterClick,
   resizePondWorld,
+  screenToWorld,
   spawnRipple,
   stepPondWorld,
   triggerHappyProjectKoi,
@@ -171,6 +172,7 @@ export function PondCanvas() {
 
       const w = worldRef.current;
       if (w) {
+        const pt = screenToWorld(w, e.clientX, e.clientY);
         const pads =
           w.skillPadPresence > 0.45
             ? w.skillPads
@@ -179,7 +181,7 @@ export function PondCanvas() {
               : null;
         const hoveringPad =
           pads?.some(
-            (p) => Math.hypot(e.clientX - p.x, e.clientY - p.y) <= p.radius + 8
+            (p) => Math.hypot(pt.x - p.x, pt.y - p.y) <= p.radius + 8
           ) ?? false;
         document.body.classList.toggle("cursor-pointer", hoveringPad);
       }
@@ -205,6 +207,8 @@ export function PondCanvas() {
       if (isInteractiveTarget(e.target)) return;
       const world = worldRef.current;
       if (!world) return;
+      const pt = screenToWorld(world, e.clientX, e.clientY);
+      const snap = pondStore.getSnapshot();
 
       const activePads: LilyPad[] | null =
         world.skillPadPresence > 0.45
@@ -214,25 +218,30 @@ export function PondCanvas() {
             : null;
       if (activePads) {
         const hitPad = activePads.find(
-          (p) => Math.hypot(e.clientX - p.x, e.clientY - p.y) <= p.radius + 8
+          (p) => Math.hypot(pt.x - p.x, pt.y - p.y) <= p.radius + 8
         );
         if (hitPad) {
           if (hitPad.skillId) {
             pondStore.setActiveSkill(hitPad.skillId);
-            pondStore.ripple(hitPad.x, hitPad.y, 0.75, "emerald");
-          } else if (hitPad.projectId) {
-            pondStore.setActiveProject(hitPad.projectId);
             pondStore.ripple(hitPad.x, hitPad.y, 0.9, "emerald");
+          } else if (hitPad.projectId) {
+            pondStore.setOpenProject(hitPad.projectId);
+            pondStore.ripple(hitPad.x, hitPad.y, 1.35, "emerald");
             pondStore.attractTo(hitPad.x, hitPad.y, hitPad.projectId);
           }
           return;
         }
       }
 
+      if (snap.openProject) {
+        pondStore.setOpenProject(null);
+        return;
+      }
+
       const fed = handleWaterClick(
         world,
-        e.clientX,
-        e.clientY,
+        pt.x,
+        pt.y,
         performance.now() / 1000
       );
       if (fed && !pondStore.getSnapshot().hasFed) {
@@ -252,7 +261,9 @@ export function PondCanvas() {
       if (tag === "input" || tag === "textarea" || tag === "select") return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
-      if (e.code === "Space" && tag !== "button" && tag !== "a") {
+      if (e.code === "Escape" && pondStore.getSnapshot().openProject) {
+        pondStore.setOpenProject(null);
+      } else if (e.code === "Space" && tag !== "button" && tag !== "a") {
         e.preventDefault();
         pondStore.togglePause();
       } else if (e.key === "1") {

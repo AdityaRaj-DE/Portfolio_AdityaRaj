@@ -247,7 +247,7 @@ export function resolvePadBounds(
   let px = clamp(x, radius + 16, width - radius - 16);
   let py = clamp(y, radius + 16, height - radius - 16);
 
-  for (let pass = 0; pass < 3; pass++) {
+  for (let pass = 0; pass < 6; pass++) {
     if (exclusionRect) {
       const pad = radius + 18;
       const exLeft = exclusionRect.left - pad;
@@ -285,7 +285,7 @@ export function resolvePadBounds(
     for (let i = 0; i < otherPads.length; i++) {
       const other = otherPads[i];
       if (other.id === selfId) continue;
-      const minDist = other.radius + radius + 10;
+      const minDist = other.radius + radius + 22;
       const dx = px - other.x;
       const dy = py - other.y;
       const d = Math.hypot(dx, dy);
@@ -474,7 +474,8 @@ export function drawLilyPads(
   ctx: CanvasRenderingContext2D,
   pads: LilyPad[],
   nowSec: number,
-  presence = 1
+  presence = 1,
+  hideLabelId: string | null = null
 ) {
   if (typeof document === "undefined" || presence < 0.02) return;
 
@@ -512,7 +513,7 @@ export function drawLilyPads(
     ctx.restore();
 
     // 3. Optional upright monospace label centered on the pad
-    if (pad.label) {
+    if (pad.label && pad.projectId !== hideLabelId) {
       ctx.save();
       ctx.globalAlpha = presence;
       const fontSize = Math.max(10, Math.min(13, Math.round(pad.radius * 0.27)));

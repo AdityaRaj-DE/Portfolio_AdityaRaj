@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore, type MouseEvent } from "react";
-import { Check, Copy, ExternalLink, GitBranch } from "lucide-react";
+import { Check, Copy, ExternalLink, GitBranch, X } from "lucide-react";
 import {
   PORTFOLIO_PROFILE,
   PROJECTS,
@@ -32,11 +32,13 @@ export function PondScrollExperience() {
   );
   const [copied, setCopied] = useState(false);
 
-  const activeProject =
-    PROJECTS.find((p) => p.id === pondSnapshot.activeProject) ?? PROJECTS[0];
+  const openProjectItem =
+    stage === "projects" && pondSnapshot.openProject
+      ? PROJECTS.find((p) => p.id === pondSnapshot.openProject) ?? null
+      : null;
 
-  const headingKey: AsciiHeadingKey =
-    stage === "projects" ? activeProject.id : stage;
+  // Middle heading ALWAYS stays constant per section ("Things I've built" on Projects)
+  const headingKey: AsciiHeadingKey = stage;
 
   const targetTitle =
     stage === "hello"
@@ -46,7 +48,7 @@ export function PondScrollExperience() {
         : stage === "skills"
           ? "What I work with"
           : stage === "projects"
-            ? activeProject.name
+            ? "Things I've built"
             : PORTFOLIO_PROFILE.closingLine;
 
   const targetSubtitle =
@@ -68,7 +70,7 @@ export function PondScrollExperience() {
   );
   const scrambledSubtitle = useAsciiScramble(
     targetSubtitle,
-    `${stage}-${activeProject.id}`,
+    stage,
     reducedMotion,
     380
   );
@@ -118,7 +120,7 @@ export function PondScrollExperience() {
               <button
                 key={project.id}
                 type="button"
-                onClick={() => pondStore.setActiveProject(project.id)}
+                onClick={() => pondStore.setOpenProject(project.id)}
               >
                 {project.name}
               </button>
@@ -126,10 +128,12 @@ export function PondScrollExperience() {
           </div>
         )}
 
-        {/* Centered ASCII Text Stage: heading anchored at a fixed position */}
+        {/* Centered ASCII Text Stage: fades smoothly when zoomed onto a project lily pad */}
         <section
           aria-live="polite"
-          className="fixed top-[22vh] sm:top-[24vh] left-1/2 -translate-x-1/2 z-20 max-w-xl w-full px-5 text-center select-none"
+          className={`fixed top-[22vh] sm:top-[24vh] left-1/2 -translate-x-1/2 z-20 max-w-xl w-full px-5 text-center select-none transition-opacity duration-500 ${
+            openProjectItem ? "opacity-0 pointer-events-none" : "opacity-100"
+          }`}
         >
           <p className="font-mono text-xs sm:text-sm tracking-[0.28em] uppercase text-[var(--emerald)] mb-2">
             {scrambledLabel}
@@ -155,43 +159,6 @@ export function PondScrollExperience() {
             >
               click the water to feed the koi
             </p>
-          )}
-
-          {stage === "projects" && (
-            <div className="mt-4 space-y-2.5 pointer-events-auto">
-              <p className="font-mono text-sm sm:text-base leading-relaxed text-[var(--text-secondary)] max-w-md mx-auto drop-shadow-[0_2px_10px_rgba(2,12,14,0.95)]">
-                {activeProject.summary}
-              </p>
-
-              <p className="font-mono text-xs sm:text-sm text-[var(--text-muted)]">
-                {activeProject.stack.join(" · ")}
-              </p>
-
-              <div className="flex items-center justify-center gap-4 pt-1">
-                <a
-                  href={activeProject.repoUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Open ${activeProject.name} on GitHub`}
-                  className="inline-flex items-center gap-1.5 font-mono text-sm text-[var(--emerald)] hover:underline"
-                >
-                  <GitBranch className="w-4 h-4" />
-                  {SCROLL_COPY.repoLabel}
-                </a>
-                {activeProject.liveUrl && (
-                  <a
-                    href={activeProject.liveUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`Open ${activeProject.name} live`}
-                    className="inline-flex items-center gap-1.5 font-mono text-sm text-[var(--koi-orange)] hover:underline"
-                  >
-                    <ExternalLink className="w-4 h-4" />
-                    {SCROLL_COPY.liveLabel}
-                  </a>
-                )}
-              </div>
-            </div>
           )}
 
           {stage === "contact" && (
@@ -231,6 +198,64 @@ export function PondScrollExperience() {
             </div>
           )}
         </section>
+
+        {/* Zoomed Project Lily Pad Detail Overlay (centered directly on the zoomed pad) */}
+        {openProjectItem && (
+          <div
+            role="dialog"
+            aria-label={openProjectItem.name}
+            data-pond-panel
+            className="relative z-30 max-w-xs sm:max-w-sm w-full px-5 py-4 text-center pointer-events-auto transition-all duration-500"
+          >
+            <h2 className="font-mono text-xl sm:text-2xl font-semibold text-[#f4fcf8] drop-shadow-[0_2px_10px_rgba(1,9,11,0.95)]">
+              {openProjectItem.name}
+            </h2>
+
+            <p className="mt-2 font-mono text-xs sm:text-sm leading-relaxed text-[#e2f2ec] drop-shadow-[0_2px_8px_rgba(1,9,11,0.95)]">
+              {openProjectItem.summary}
+            </p>
+
+            <p className="mt-2.5 font-mono text-[11px] sm:text-xs text-[#b8ded1] drop-shadow-[0_1px_6px_rgba(1,9,11,0.95)]">
+              {openProjectItem.stack.join(" · ")}
+            </p>
+
+            <div className="mt-4 flex items-center justify-center gap-4">
+              <a
+                href={openProjectItem.repoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Open ${openProjectItem.name} on GitHub`}
+                className="inline-flex items-center gap-1.5 font-mono text-xs sm:text-sm text-[#a7f3d0] hover:underline drop-shadow-[0_1px_6px_rgba(1,9,11,0.95)]"
+              >
+                <GitBranch className="w-3.5 h-3.5" />
+                {SCROLL_COPY.repoLabel}
+              </a>
+
+              {openProjectItem.liveUrl && (
+                <a
+                  href={openProjectItem.liveUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Open ${openProjectItem.name} live`}
+                  className="inline-flex items-center gap-1.5 font-mono text-xs sm:text-sm text-[#fed7aa] hover:underline drop-shadow-[0_1px_6px_rgba(1,9,11,0.95)]"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  {SCROLL_COPY.liveLabel}
+                </a>
+              )}
+
+              <button
+                type="button"
+                onClick={() => pondStore.setOpenProject(null)}
+                aria-label="Close project"
+                className="inline-flex items-center gap-1 font-mono text-xs sm:text-sm text-[#cbd5e1] hover:text-white drop-shadow-[0_1px_6px_rgba(1,9,11,0.95)]"
+              >
+                <X className="w-3.5 h-3.5" />
+                Close
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Minimal quiet footer */}
         <footer className="fixed bottom-4 left-1/2 -translate-x-1/2 z-10 pointer-events-none font-mono text-xs text-[var(--text-muted)] opacity-70">

@@ -49,6 +49,9 @@ export interface PondWorld {
   skillPadPresence: number;
   projectPadPresence: number;
   lastPadMood: PondStateSnapshot["mood"];
+  cameraX: number;
+  cameraY: number;
+  cameraZoom: number;
   lowDetailMode: boolean;
   slowFrameStreak: number;
 }
@@ -154,8 +157,23 @@ export function createPondWorld(width: number, height: number): PondWorld {
     skillPadPresence: 0,
     projectPadPresence: 0,
     lastPadMood: "intro",
+    cameraX: width * 0.5,
+    cameraY: height * 0.5,
+    cameraZoom: 1,
     lowDetailMode: false,
     slowFrameStreak: 0,
+  };
+}
+
+export function screenToWorld(
+  world: PondWorld,
+  sx: number,
+  sy: number
+): { x: number; y: number } {
+  const z = world.cameraZoom || 1;
+  return {
+    x: world.cameraX + (sx - world.width * 0.5) / z,
+    y: world.cameraY + (sy - world.height * 0.5) / z,
   };
 }
 
@@ -584,11 +602,70 @@ export function stepPondWorld(
     pad.driftPhase += dt * 0.42;
   }
 
+  const projExcl = getCenterTextExclusion(world.width, world.height, "project");
+  const openPadRef =
+    snapshot.mood === "projects" && snapshot.openProject
+      ? world.projectPads.find((p) => p.projectId === snapshot.openProject) ?? null
+      : null;
+
   for (const pad of world.projectPads) {
     pad.highlighted = pad.projectId === snapshot.activeProject;
     pad.rotation += (pad.rotSpeed ?? 0.025) * dt;
     pad.driftPhase += dt * 0.42;
+    const isOpen =
+      snapshot.mood === "projects" && snapshot.openProject === pad.projectId;
+    const minDim = Math.min(world.width, world.height);
+    const baseScale = world.isMobile ? 0.56 : 0.78;
+    const restR = Math.max(26, pad.baseRadiusRatio * minDim * baseScale);
+    const openR = world.isMobile
+      ? Math.min(138, world.width * 0.31)
+      : Math.min(172, minDim * 0.22);
+    pad.targetRadius = isOpen ? openR : restR;
+    pad.radius = lerp(pad.radius, pad.targetRadius, Math.min(1, dt * 4.5));
+
+    if (isOpen) {
+      const safeOpen = resolvePadBounds(
+        pad.x,
+        pad.y,
+        pad.radius + 12,
+        world.obstacles,
+        [],
+        pad.id,
+        world.width,
+        world.height
+      );
+      pad.x = lerp(pad.x, safeOpen.x, Math.min(1, dt * 4.5));
+      pad.y = lerp(pad.y, safeOpen.y, Math.min(1, dt * 4.5));
+    } else if (openPadRef) {
+      // Gently push non-open project pads clear of the expanded open pad
+      const safeOther = resolvePadBounds(
+        pad.x,
+        pad.y,
+        pad.radius + 14,
+        world.obstacles,
+        [openPadRef],
+        pad.id,
+        world.width,
+        world.height,
+        projExcl
+      );
+      pad.x = lerp(pad.x, safeOther.x, Math.min(1, dt * 5.0));
+      pad.y = lerp(pad.y, safeOther.y, Math.min(1, dt * 5.0));
+    }
   }
+
+  // Cinematic camera pan & zoom onto opened project lily pad
+  const openPad =
+    snapshot.mood === "projects" && snapshot.openProject
+      ? world.projectPads.find((p) => p.projectId === snapshot.openProject) ?? null
+      : null;
+  const targetCamX = openPad ? openPad.x : world.width * 0.5;
+  const targetCamY = openPad ? openPad.y : world.height * 0.5;
+  const targetZoom = openPad ? (world.isMobile ? 1.42 : 1.62) : 1;
+  const camRate = Math.min(1, dt * 4.2);
+  world.cameraX = lerp(world.cameraX, targetCamX, camRate);
+  world.cameraY = lerp(world.cameraY, targetCamY, camRate);
+  world.cameraZoom = lerp(world.cameraZoom, targetZoom, camRate);
 
   for (const patch of world.patches) {
     patch.x += patch.vx * dt;
