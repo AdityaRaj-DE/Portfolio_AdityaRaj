@@ -32,6 +32,7 @@ type CommandListener = (cmd: PondCommand) => void;
 let state: PondStateSnapshot = {
   mood: "intro",
   activeDomain: "backend",
+  activeSkill: "TypeScript",
   activeProject: "dotup",
   calmnessBoost: 0,
   paused: false,
@@ -76,6 +77,12 @@ export const pondStore = {
   setActiveDomain(activeDomain: DomainId) {
     if (state.activeDomain === activeDomain) return;
     state = { ...state, activeDomain };
+    emitState();
+  },
+
+  setActiveSkill(activeSkill: string) {
+    if (state.activeSkill === activeSkill) return;
+    state = { ...state, activeSkill };
     emitState();
   },
 

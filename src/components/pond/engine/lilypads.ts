@@ -1,5 +1,5 @@
-import type { LilyPad, PondObstacle } from "@/types/pond";
-import type { DomainId } from "@/types/portfolio";
+import type { LilyPad, PondObstacle, RectBox } from "@/types/pond";
+import type { DomainId, SimulationId } from "@/types/portfolio";
 import { POND_CONFIG } from "../pondConfig";
 import { clamp, lerp } from "./math";
 
@@ -211,8 +211,27 @@ export function drawLabeledAsciiPad(
   ctx.drawImage(sprite, cx - sprite.width * 0.5, cy - sprite.height * 0.5);
 }
 
+export function getCenterTextExclusion(
+  width: number,
+  height: number,
+  kind: "skill" | "project"
+): RectBox {
+  const isMobile = width < POND_CONFIG.mobileBreakpoint;
+  const halfW = isMobile ? width * 0.36 : Math.min(340, width * 0.28);
+  const top = height * (isMobile ? 0.16 : 0.18);
+  const bottom =
+    height * (kind === "project" ? (isMobile ? 0.68 : 0.66) : isMobile ? 0.54 : 0.55);
+  return {
+    left: width * 0.5 - halfW,
+    right: width * 0.5 + halfW,
+    top,
+    bottom,
+  };
+}
+
 /**
- * Ensures a lily pad position stays in open water — clear of rocks/bushes and other pads.
+ * Ensures a lily pad position stays in open water — clear of rocks/bushes, other pads,
+ * and an optional center-text exclusion box.
  */
 export function resolvePadBounds(
   x: number,
@@ -222,12 +241,32 @@ export function resolvePadBounds(
   otherPads: LilyPad[],
   selfId: string,
   width: number,
-  height: number
+  height: number,
+  exclusionRect: RectBox | null = null
 ): { x: number; y: number } {
   let px = clamp(x, radius + 16, width - radius - 16);
   let py = clamp(y, radius + 16, height - radius - 16);
 
-  for (let pass = 0; pass < 2; pass++) {
+  for (let pass = 0; pass < 3; pass++) {
+    if (exclusionRect) {
+      const pad = radius + 18;
+      const exLeft = exclusionRect.left - pad;
+      const exRight = exclusionRect.right + pad;
+      const exTop = exclusionRect.top - pad;
+      const exBottom = exclusionRect.bottom + pad;
+      if (px > exLeft && px < exRight && py > exTop && py < exBottom) {
+        const dLeft = px - exLeft;
+        const dRight = exRight - px;
+        const dTop = py - exTop;
+        const dBottom = exBottom - py;
+        const minSide = Math.min(dLeft, dRight, dTop, dBottom);
+        if (minSide === dLeft) px = exLeft;
+        else if (minSide === dRight) px = exRight;
+        else if (minSide === dTop) py = exTop;
+        else py = exBottom;
+      }
+    }
+
     for (let i = 0; i < obstacles.length; i++) {
       const obs = obstacles[i];
       const minDist = obs.radius + radius + 14;
@@ -345,6 +384,92 @@ export function createLilyPads(
   return pads;
 }
 
+export function createLabeledPads(
+  items: ReadonlyArray<{ id: string; label: string; projectId?: SimulationId }>,
+  width: number,
+  height: number,
+  obstacles: PondObstacle[],
+  kind: "skill" | "project"
+): LilyPad[] {
+  const isMobile = width < POND_CONFIG.mobileBreakpoint;
+  const baseScale = isMobile ? 0.56 : 0.78;
+  const minDim = Math.min(width, height);
+  const exclusion = getCenterTextExclusion(width, height, kind);
+  const pads: LilyPad[] = [];
+
+  for (let idx = 0; idx < items.length; idx++) {
+    const item = items[idx];
+    const rRatio =
+      kind === "project"
+        ? 0.062 + Math.random() * 0.014
+        : 0.048 + Math.random() * 0.018;
+    const r = Math.max(26, rRatio * minDim * baseScale);
+
+    let bestX = width * (0.12 + Math.random() * 0.76);
+    let bestY = height * (0.12 + Math.random() * 0.76);
+
+    for (let attempt = 0; attempt < 36; attempt++) {
+      const candX = width * (0.1 + Math.random() * 0.8);
+      const candY = height * (0.1 + Math.random() * 0.8);
+
+      const inCenter =
+        candX > exclusion.left - r - 18 &&
+        candX < exclusion.right + r + 18 &&
+        candY > exclusion.top - r - 18 &&
+        candY < exclusion.bottom + r + 18;
+      if (inCenter) continue;
+
+      const hitObs = obstacles.some(
+        (obs) => Math.hypot(obs.x - candX, obs.y - candY) < obs.radius + r + 16
+      );
+      const hitPad = pads.some(
+        (p) => Math.hypot(p.x - candX, p.y - candY) < p.radius + r + 16
+      );
+      if (!hitObs && !hitPad) {
+        bestX = candX;
+        bestY = candY;
+        break;
+      }
+    }
+
+    const resolved = resolvePadBounds(
+      bestX,
+      bestY,
+      r,
+      obstacles,
+      pads,
+      item.id,
+      width,
+      height,
+      exclusion
+    );
+
+    pads.push({
+      id: `${kind}-${item.id}`,
+      skillId: kind === "skill" ? item.id : undefined,
+      projectId: item.projectId,
+      label: item.label,
+      homeNx: resolved.x / Math.max(1, width),
+      homeNy: resolved.y / Math.max(1, height),
+      baseRadiusRatio: rRatio,
+      x: resolved.x,
+      y: resolved.y,
+      targetX: resolved.x,
+      targetY: resolved.y,
+      radius: r,
+      targetRadius: r,
+      rotation: Math.random() * Math.PI * 2,
+      rotSpeed: (Math.random() < 0.5 ? -1 : 1) * (0.02 + Math.random() * 0.025),
+      notchAngle: Math.random() * Math.PI * 2,
+      driftPhase: idx * 1.3 + Math.random() * 2,
+      seed: Math.floor(10 + Math.random() * 9000),
+      highlighted: false,
+    });
+  }
+
+  return pads;
+}
+
 export function drawLilyPads(
   ctx: CanvasRenderingContext2D,
   pads: LilyPad[],
@@ -385,5 +510,20 @@ export function drawLilyPads(
     ctx.scale(bobScale, bobScale);
     ctx.drawImage(sprite, -sprite.width * 0.5, -sprite.height * 0.5);
     ctx.restore();
+
+    // 3. Optional upright monospace label centered on the pad
+    if (pad.label) {
+      ctx.save();
+      ctx.globalAlpha = presence;
+      const fontSize = Math.max(10, Math.min(13, Math.round(pad.radius * 0.27)));
+      ctx.font = `600 ${fontSize}px monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "rgba(1, 9, 11, 0.85)";
+      ctx.fillText(pad.label, drawX + 1, drawY + 1.5);
+      ctx.fillStyle = pad.highlighted ? "#b8ffe0" : "#f0fbf7";
+      ctx.fillText(pad.label, drawX, drawY);
+      ctx.restore();
+    }
   }
 }

@@ -17,7 +17,7 @@ import {
 } from "./engine/pond";
 import { renderPond, sampleKoiTintAt } from "./engine/render";
 import { sampleWaterCausticLight } from "./engine/water";
-import type { RectBox } from "@/types/pond";
+import type { LilyPad, RectBox } from "@/types/pond";
 
 function isInteractiveTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
@@ -164,7 +164,26 @@ export function PondCanvas() {
         }
       }
 
-      if (isInteractiveTarget(e.target)) return;
+      if (isInteractiveTarget(e.target)) {
+        document.body.classList.remove("cursor-pointer");
+        return;
+      }
+
+      const w = worldRef.current;
+      if (w) {
+        const pads =
+          w.skillPadPresence > 0.45
+            ? w.skillPads
+            : w.projectPadPresence > 0.45
+              ? w.projectPads
+              : null;
+        const hoveringPad =
+          pads?.some(
+            (p) => Math.hypot(e.clientX - p.x, e.clientY - p.y) <= p.radius + 8
+          ) ?? false;
+        document.body.classList.toggle("cursor-pointer", hoveringPad);
+      }
+
       const now = performance.now();
       if (now - lastPointerRipple < 240) return;
       lastPointerRipple = now;
@@ -186,6 +205,30 @@ export function PondCanvas() {
       if (isInteractiveTarget(e.target)) return;
       const world = worldRef.current;
       if (!world) return;
+
+      const activePads: LilyPad[] | null =
+        world.skillPadPresence > 0.45
+          ? world.skillPads
+          : world.projectPadPresence > 0.45
+            ? world.projectPads
+            : null;
+      if (activePads) {
+        const hitPad = activePads.find(
+          (p) => Math.hypot(e.clientX - p.x, e.clientY - p.y) <= p.radius + 8
+        );
+        if (hitPad) {
+          if (hitPad.skillId) {
+            pondStore.setActiveSkill(hitPad.skillId);
+            pondStore.ripple(hitPad.x, hitPad.y, 0.75, "emerald");
+          } else if (hitPad.projectId) {
+            pondStore.setActiveProject(hitPad.projectId);
+            pondStore.ripple(hitPad.x, hitPad.y, 0.9, "emerald");
+            pondStore.attractTo(hitPad.x, hitPad.y, hitPad.projectId);
+          }
+          return;
+        }
+      }
+
       const fed = handleWaterClick(
         world,
         e.clientX,
@@ -302,6 +345,7 @@ export function PondCanvas() {
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
       unsubCmd();
+      document.body.classList.remove("cursor-pointer");
       pondStore.registerSamplers(null);
       window.removeEventListener("resize", configureSize);
       window.removeEventListener("scroll", refreshAvoidRects);

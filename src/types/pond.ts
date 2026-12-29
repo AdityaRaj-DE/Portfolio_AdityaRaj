@@ -127,6 +127,9 @@ export interface Ripple {
 export interface LilyPad {
   id: string;
   domainId?: DomainId;
+  skillId?: string;
+  projectId?: SimulationId;
+  label?: string;
   homeNx: number;
   homeNy: number;
   baseRadiusRatio: number;
@@ -137,6 +140,7 @@ export interface LilyPad {
   radius: number;
   targetRadius: number;
   rotation: number;
+  rotSpeed?: number;
   notchAngle: number;
   driftPhase: number;
   seed: number;
@@ -183,6 +187,7 @@ export interface PondCurrent {
 export interface PondStateSnapshot {
   mood: PondMood;
   activeDomain: DomainId;
+  activeSkill: string;
   activeProject: SimulationId;
   calmnessBoost: number;
   paused: boolean;

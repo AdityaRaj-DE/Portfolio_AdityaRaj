@@ -12,33 +12,10 @@ import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 import { useScrollStage } from "@/lib/use-scroll-stage";
 import { useAsciiScramble } from "@/lib/use-ascii-scramble";
 import { pondStore } from "@/components/pond/pondStore";
-import { AsciiLilyPad } from "@/components/scroll/AsciiLilyPad";
 import { AsciiWordArt } from "@/components/scroll/AsciiWordArt";
-import type { AsciiHeadingKey, SimulationId } from "@/types/portfolio";
+import type { AsciiHeadingKey } from "@/types/portfolio";
 
 const SKILL_PAD_ITEMS = STACK_NODES.slice(0, 12);
-
-const PAD_SLOT_CLASSES = [
-  "pad-slot-0",
-  "pad-slot-1",
-  "pad-slot-2",
-  "pad-slot-3",
-  "pad-slot-4",
-  "pad-slot-5",
-  "pad-slot-6",
-  "pad-slot-7",
-  "pad-slot-8",
-  "pad-slot-9",
-  "pad-slot-10",
-  "pad-slot-11",
-] as const;
-
-const PROJECT_SLOT_CLASSES = [
-  "project-slot-0",
-  "project-slot-1",
-  "project-slot-2",
-  "project-slot-3",
-] as const;
 
 export function PondScrollExperience() {
   const reducedMotion = usePrefersReducedMotion();
@@ -53,14 +30,10 @@ export function PondScrollExperience() {
     () => new Date().getFullYear(),
     () => 2026
   );
-  const [activeSkillId, setActiveSkillId] = useState<string>(
-    SKILL_PAD_ITEMS[0].id
-  );
-  const [activeProjectId, setActiveProjectId] = useState<SimulationId>("dotup");
   const [copied, setCopied] = useState(false);
 
   const activeProject =
-    PROJECTS.find((p) => p.id === activeProjectId) ?? PROJECTS[0];
+    PROJECTS.find((p) => p.id === pondSnapshot.activeProject) ?? PROJECTS[0];
 
   const headingKey: AsciiHeadingKey =
     stage === "projects" ? activeProject.id : stage;
@@ -100,33 +73,6 @@ export function PondScrollExperience() {
     380
   );
 
-  const handleSkillClick = (
-    skillId: string,
-    e: MouseEvent<HTMLButtonElement>
-  ) => {
-    setActiveSkillId(skillId);
-    const rect = e.currentTarget.getBoundingClientRect();
-    pondStore.ripple(
-      rect.left + rect.width * 0.5,
-      rect.top + rect.height * 0.5,
-      0.75,
-      "emerald"
-    );
-  };
-
-  const handleProjectClick = (
-    projectId: SimulationId,
-    e: MouseEvent<HTMLButtonElement>
-  ) => {
-    setActiveProjectId(projectId);
-    pondStore.setActiveProject(projectId);
-    const rect = e.currentTarget.getBoundingClientRect();
-    const cx = rect.left + rect.width * 0.5;
-    const cy = rect.top + rect.height * 0.5;
-    pondStore.ripple(cx, cy, 0.9, "emerald");
-    pondStore.attractTo(cx, cy, projectId);
-  };
-
   const handleCopyEmail = async (e: MouseEvent<HTMLButtonElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     pondStore.ripple(
@@ -151,47 +97,34 @@ export function PondScrollExperience() {
     <div className="relative">
       {/* Fixed viewport stage: text transforms in place without scrolling off-screen */}
       <div className="fixed inset-0 z-10 pointer-events-none flex items-center justify-center px-5">
-        {/* Popped-out Skill Lily Pads */}
-        <div
-          aria-hidden={!showSkillPads}
-          className="fixed inset-0 pointer-events-none"
-        >
-          {SKILL_PAD_ITEMS.map((skill, idx) => (
-            <AsciiLilyPad
-              key={skill.id}
-              label={skill.label}
-              slotClass={PAD_SLOT_CLASSES[idx]}
-              visible={showSkillPads}
-              active={skill.id === activeSkillId}
-              tabIndex={showSkillPads ? 0 : -1}
-              radius={40}
-              notchAngle={(idx * 1.17) % (Math.PI * 2)}
-              seed={101 + idx * 37}
-              onClick={(e) => handleSkillClick(skill.id, e)}
-            />
-          ))}
-        </div>
+        {/* Screen-reader & keyboard accessible pad controls synced with PondCanvas */}
+        {showSkillPads && (
+          <div className="sr-only">
+            {SKILL_PAD_ITEMS.map((skill) => (
+              <button
+                key={skill.id}
+                type="button"
+                onClick={() => pondStore.setActiveSkill(skill.id)}
+              >
+                {skill.label}
+              </button>
+            ))}
+          </div>
+        )}
 
-        {/* Popped-out Project Lily Pads */}
-        <div
-          aria-hidden={!showProjectPads}
-          className="fixed inset-0 pointer-events-none"
-        >
-          {PROJECTS.map((project, idx) => (
-            <AsciiLilyPad
-              key={project.id}
-              label={project.name}
-              slotClass={PROJECT_SLOT_CLASSES[idx]}
-              visible={showProjectPads}
-              active={project.id === activeProjectId}
-              tabIndex={showProjectPads ? 0 : -1}
-              radius={48}
-              notchAngle={(idx * 1.55 + 0.4) % (Math.PI * 2)}
-              seed={307 + idx * 53}
-              onClick={(e) => handleProjectClick(project.id, e)}
-            />
-          ))}
-        </div>
+        {showProjectPads && (
+          <div className="sr-only">
+            {PROJECTS.map((project) => (
+              <button
+                key={project.id}
+                type="button"
+                onClick={() => pondStore.setActiveProject(project.id)}
+              >
+                {project.name}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Centered ASCII Text Stage: heading anchored at a fixed position */}
         <section

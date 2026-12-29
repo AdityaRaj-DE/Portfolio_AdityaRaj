@@ -494,6 +494,8 @@ export function renderPond(
 
   // High-detail ASCII lily pads float above koi (dipping during Skills/Projects)
   drawLilyPads(ctx, world.pads, nowSec, world.decorativePadPresence);
+  drawLilyPads(ctx, world.skillPads, nowSec, world.skillPadPresence);
+  drawLilyPads(ctx, world.projectPads, nowSec, world.projectPadPresence);
 
   // Surrounding ASCII rocks & overhanging bushes sit above lily pads
   drawPondFoliage(ctx, world.obstacles, nowSec);

@@ -14,10 +14,15 @@ import type {
   WaterSpeck,
 } from "@/types/pond";
 import type { SimulationId } from "@/types/portfolio";
-import { DOMAINS } from "@/content/portfolio";
+import { DOMAINS, PROJECTS, STACK_NODES } from "@/content/portfolio";
 import { POND_CONFIG } from "../pondConfig";
 import { createPondObstacles, resizePondObstacles } from "./foliage";
-import { createLilyPads, resolvePadBounds } from "./lilypads";
+import {
+  createLabeledPads,
+  createLilyPads,
+  getCenterTextExclusion,
+  resolvePadBounds,
+} from "./lilypads";
 import { easeInOutCubic, lerp } from "./math";
 import { computeKoiLength, createKoiList, stepKoi } from "./koi";
 
@@ -29,6 +34,8 @@ export interface PondWorld {
   pellets: FoodPellet[];
   ripples: Ripple[];
   pads: LilyPad[];
+  skillPads: LilyPad[];
+  projectPads: LilyPad[];
   obstacles: PondObstacle[];
   patches: LightPatch[];
   bubbles: WaterBubble[];
@@ -39,6 +46,8 @@ export interface PondWorld {
   calmness: number;
   moodBrightness: number;
   decorativePadPresence: number;
+  skillPadPresence: number;
+  projectPadPresence: number;
   lowDetailMode: boolean;
   slowFrameStreak: number;
 }
@@ -106,6 +115,20 @@ export function createPondWorld(width: number, height: number): PondWorld {
   }));
 
   const obstacles = createPondObstacles(width, height);
+  const skillPads = createLabeledPads(
+    STACK_NODES.map((s) => ({ id: s.id, label: s.label })),
+    width,
+    height,
+    obstacles,
+    "skill"
+  );
+  const projectPads = createLabeledPads(
+    PROJECTS.map((p) => ({ id: p.id, label: p.name, projectId: p.id })),
+    width,
+    height,
+    obstacles,
+    "project"
+  );
 
   return {
     width,
@@ -115,6 +138,8 @@ export function createPondWorld(width: number, height: number): PondWorld {
     pellets,
     ripples,
     pads: createLilyPads(width, height, obstacles),
+    skillPads,
+    projectPads,
     obstacles,
     patches,
     bubbles,
@@ -125,6 +150,8 @@ export function createPondWorld(width: number, height: number): PondWorld {
     calmness: 0.12,
     moodBrightness: 1,
     decorativePadPresence: 1,
+    skillPadPresence: 0,
+    projectPadPresence: 0,
     lowDetailMode: false,
     slowFrameStreak: 0,
   };
@@ -166,6 +193,40 @@ export function resizePondWorld(
   }
 
   world.obstacles = resizePondObstacles(world.obstacles, width, height);
+
+  const skillExcl = getCenterTextExclusion(width, height, "skill");
+  for (const pad of world.skillPads) {
+    const safe = resolvePadBounds(
+      pad.x * sx,
+      pad.y * sy,
+      pad.radius,
+      world.obstacles,
+      world.skillPads,
+      pad.id,
+      width,
+      height,
+      skillExcl
+    );
+    pad.x = safe.x;
+    pad.y = safe.y;
+  }
+
+  const projExcl = getCenterTextExclusion(width, height, "project");
+  for (const pad of world.projectPads) {
+    const safe = resolvePadBounds(
+      pad.x * sx,
+      pad.y * sy,
+      pad.radius,
+      world.obstacles,
+      world.projectPads,
+      pad.id,
+      width,
+      height,
+      projExcl
+    );
+    pad.x = safe.x;
+    pad.y = safe.y;
+  }
 
   for (const speck of world.specks) {
     speck.x *= sx;
@@ -451,6 +512,28 @@ export function stepPondWorld(
     targetPadPresence,
     Math.min(1, dt * 4.2)
   );
+  world.skillPadPresence = lerp(
+    world.skillPadPresence,
+    snapshot.mood === "work" ? 1 : 0,
+    Math.min(1, dt * 4.2)
+  );
+  world.projectPadPresence = lerp(
+    world.projectPadPresence,
+    snapshot.mood === "projects" ? 1 : 0,
+    Math.min(1, dt * 4.2)
+  );
+
+  for (const pad of world.skillPads) {
+    pad.highlighted = pad.skillId === snapshot.activeSkill;
+    pad.rotation += (pad.rotSpeed ?? 0.025) * dt;
+    pad.driftPhase += dt * 0.42;
+  }
+
+  for (const pad of world.projectPads) {
+    pad.highlighted = pad.projectId === snapshot.activeProject;
+    pad.rotation += (pad.rotSpeed ?? 0.025) * dt;
+    pad.driftPhase += dt * 0.42;
+  }
 
   for (const patch of world.patches) {
     patch.x += patch.vx * dt;
