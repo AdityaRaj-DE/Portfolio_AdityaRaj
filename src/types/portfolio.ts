@@ -38,6 +38,8 @@ export interface SocialLink {
 
 export interface PortfolioProfile {
   name: string;
+  metaTitle: string;
+  metaDescription: string;
   headline: string;
   subheadline: string;
   /** Change email here in one place */
@@ -47,6 +49,17 @@ export interface PortfolioProfile {
   socials: SocialLink[];
   closingLine: string;
   closingSubline: string;
+}
+
+export interface ScrollStageCopy {
+  labels: Record<ScrollStageId, string>;
+  helloHint: string;
+  skillsSub: string;
+  projectsSub: string;
+  emailLabel: string;
+  copiedLabel: string;
+  repoLabel: string;
+  liveLabel: string;
 }
 
 export interface IntroFocusOption {

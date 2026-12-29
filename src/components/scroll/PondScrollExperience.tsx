@@ -5,6 +5,7 @@ import { Check, Copy, ExternalLink, GitBranch } from "lucide-react";
 import {
   PORTFOLIO_PROFILE,
   PROJECTS,
+  SCROLL_COPY,
   STACK_NODES,
 } from "@/content/portfolio";
 import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
@@ -14,7 +15,7 @@ import { pondStore } from "@/components/pond/pondStore";
 import { AsciiWordArt } from "@/components/scroll/AsciiWordArt";
 import type { AsciiHeadingKey, SimulationId } from "@/types/portfolio";
 
-const SKILL_PAD_ITEMS = STACK_NODES.slice(0, 10);
+const SKILL_PAD_ITEMS = STACK_NODES.slice(0, 12);
 
 const PAD_SLOT_CLASSES = [
   "pad-slot-0",
@@ -27,6 +28,8 @@ const PAD_SLOT_CLASSES = [
   "pad-slot-7",
   "pad-slot-8",
   "pad-slot-9",
+  "pad-slot-10",
+  "pad-slot-11",
 ] as const;
 
 const PROJECT_SLOT_CLASSES = [
@@ -35,14 +38,6 @@ const PROJECT_SLOT_CLASSES = [
   "project-slot-2",
   "project-slot-3",
 ] as const;
-
-const STAGE_LABEL_MAP = {
-  hello: "00 / POND",
-  intro: "01 / INTRO",
-  skills: "02 / SKILLS",
-  projects: "03 / PROJECTS",
-  contact: "04 / CONTACT",
-} as const;
 
 export function PondScrollExperience() {
   const reducedMotion = usePrefersReducedMotion();
@@ -55,43 +50,41 @@ export function PondScrollExperience() {
 
   const activeProject =
     PROJECTS.find((p) => p.id === activeProjectId) ?? PROJECTS[0];
-  const activeSkill =
-    SKILL_PAD_ITEMS.find((s) => s.id === activeSkillId) ?? SKILL_PAD_ITEMS[0];
 
   const headingKey: AsciiHeadingKey =
     stage === "projects" ? activeProject.id : stage;
 
   const targetTitle =
     stage === "hello"
-      ? "Hello"
-      : stage === "intro"
-        ? `I am ${PORTFOLIO_PROFILE.name}`
-        : stage === "skills"
-          ? "Systems & Stack"
-          : stage === "projects"
-            ? activeProject.name
-            : "Contact me";
-
-  const targetSubtitle =
-    stage === "hello"
-      ? "scroll down to explore"
+      ? "Hello."
       : stage === "intro"
         ? PORTFOLIO_PROFILE.headline
         : stage === "skills"
-          ? `${activeSkill.label} · ${activeSkill.category}`
+          ? "What I work with"
           : stage === "projects"
-            ? activeProject.tagline
+            ? activeProject.name
             : PORTFOLIO_PROFILE.closingLine;
 
+  const targetSubtitle =
+    stage === "hello"
+      ? SCROLL_COPY.helloHint
+      : stage === "intro"
+        ? PORTFOLIO_PROFILE.subheadline
+        : stage === "skills"
+          ? SCROLL_COPY.skillsSub
+          : stage === "projects"
+            ? SCROLL_COPY.projectsSub
+            : PORTFOLIO_PROFILE.closingSubline;
+
   const scrambledLabel = useAsciiScramble(
-    STAGE_LABEL_MAP[stage],
+    SCROLL_COPY.labels[stage],
     stage,
     reducedMotion,
     340
   );
   const scrambledSubtitle = useAsciiScramble(
     targetSubtitle,
-    `${stage}-${activeProject.id}-${activeSkill.id}`,
+    `${stage}-${activeProject.id}`,
     reducedMotion,
     380
   );
@@ -160,13 +153,13 @@ export function PondScrollExperience() {
                 type="button"
                 tabIndex={showSkillPads ? 0 : -1}
                 onClick={(e) => handleSkillClick(skill.id, e)}
+                aria-label={skill.label}
                 className={`ascii-lilypad ${PAD_SLOT_CLASSES[idx]} px-3.5 py-2 sm:px-4 sm:py-2.5 font-mono text-[11px] sm:text-xs tracking-wide text-[var(--text-primary)] ${
                   showSkillPads
                     ? "ascii-lilypad-visible pointer-events-auto opacity-100 scale-100"
                     : "pointer-events-none opacity-0 scale-50"
                 } ${isSelected ? "ascii-lilypad-active" : ""}`}
               >
-                <span className="text-[var(--emerald)] mr-1">+</span>
                 {skill.label}
               </button>
             );
@@ -186,28 +179,26 @@ export function PondScrollExperience() {
                 type="button"
                 tabIndex={showProjectPads ? 0 : -1}
                 onClick={(e) => handleProjectClick(project.id, e)}
+                aria-label={project.name}
                 className={`ascii-lilypad ${PROJECT_SLOT_CLASSES[idx]} px-4 py-2.5 sm:px-5 sm:py-3 font-mono text-xs sm:text-sm tracking-wide text-[var(--text-primary)] ${
                   showProjectPads
                     ? "ascii-lilypad-visible pointer-events-auto opacity-100 scale-100"
                     : "pointer-events-none opacity-0 scale-50"
                 } ${isSelected ? "ascii-lilypad-active" : ""}`}
               >
-                <span className="text-[var(--koi-orange)] mr-1.5">
-                  {project.index}
-                </span>
                 {project.name}
               </button>
             );
           })}
         </div>
 
-        {/* Centered ASCII Text Stage: heading anchored at a fixed position so extra body lines never shift it */}
+        {/* Centered ASCII Text Stage: heading anchored at a fixed position */}
         <section
           aria-live="polite"
           className="fixed top-[22vh] sm:top-[24vh] left-1/2 -translate-x-1/2 z-20 max-w-xl w-full px-5 text-center select-none"
         >
           <p className="font-mono text-xs sm:text-sm tracking-[0.28em] uppercase text-[var(--emerald)] mb-2">
-            [ {scrambledLabel} ]
+            {scrambledLabel}
           </p>
 
           <h1 className="h-[110px] sm:h-[175px] flex items-center justify-center">
@@ -218,24 +209,12 @@ export function PondScrollExperience() {
             />
           </h1>
 
-          <p className="mt-2 font-mono text-base sm:text-lg text-[var(--text-secondary)] drop-shadow-[0_2px_10px_rgba(2,12,14,0.9)]">
-            ~ {scrambledSubtitle} ~
+          <p className="mt-2 font-mono text-base sm:text-lg text-[var(--text-secondary)] max-w-md mx-auto drop-shadow-[0_2px_10px_rgba(2,12,14,0.9)]">
+            {scrambledSubtitle}
           </p>
 
-          {stage === "intro" && (
-            <p className="mt-4 font-mono text-sm sm:text-base leading-relaxed text-[var(--text-secondary)] max-w-md mx-auto drop-shadow-[0_2px_10px_rgba(2,12,14,0.95)]">
-              {PORTFOLIO_PROFILE.subheadline}
-            </p>
-          )}
-
-          {stage === "skills" && (
-            <p className="mt-4 font-mono text-sm sm:text-base leading-relaxed text-[var(--text-muted)] max-w-md mx-auto drop-shadow-[0_2px_10px_rgba(2,12,14,0.95)]">
-              Select a lily pad in the water to inspect a technology.
-            </p>
-          )}
-
           {stage === "projects" && (
-            <div className="mt-4 space-y-3 pointer-events-auto">
+            <div className="mt-4 space-y-2.5 pointer-events-auto">
               <p className="font-mono text-sm sm:text-base leading-relaxed text-[var(--text-secondary)] max-w-md mx-auto drop-shadow-[0_2px_10px_rgba(2,12,14,0.95)]">
                 {activeProject.summary}
               </p>
@@ -249,20 +228,22 @@ export function PondScrollExperience() {
                   href={activeProject.repoUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  aria-label={`Open ${activeProject.name} on GitHub`}
                   className="inline-flex items-center gap-1.5 font-mono text-sm text-[var(--emerald)] hover:underline"
                 >
                   <GitBranch className="w-4 h-4" />
-                  Repository
+                  {SCROLL_COPY.repoLabel}
                 </a>
                 {activeProject.liveUrl && (
                   <a
                     href={activeProject.liveUrl}
                     target="_blank"
                     rel="noopener noreferrer"
+                    aria-label={`Open ${activeProject.name} live`}
                     className="inline-flex items-center gap-1.5 font-mono text-sm text-[var(--koi-orange)] hover:underline"
                   >
                     <ExternalLink className="w-4 h-4" />
-                    Live
+                    {SCROLL_COPY.liveLabel}
                   </a>
                 )}
               </div>
@@ -274,17 +255,18 @@ export function PondScrollExperience() {
               <button
                 type="button"
                 onClick={handleCopyEmail}
+                aria-label="Copy email address"
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[var(--emerald-border)] bg-[var(--panel-bg)] font-mono text-sm sm:text-base text-[var(--text-primary)] hover:border-[var(--emerald)] transition-colors"
               >
                 {copied ? (
                   <>
                     <Check className="w-4 h-4 text-[var(--emerald)]" />
-                    <span>copied {PORTFOLIO_PROFILE.email}</span>
+                    <span>{SCROLL_COPY.copiedLabel}</span>
                   </>
                 ) : (
                   <>
                     <Copy className="w-4 h-4 text-[var(--emerald)]" />
-                    <span>{PORTFOLIO_PROFILE.email}</span>
+                    <span>{SCROLL_COPY.emailLabel}</span>
                   </>
                 )}
               </button>
@@ -298,7 +280,7 @@ export function PondScrollExperience() {
                     rel="noopener noreferrer"
                     className="hover:text-[var(--emerald)] transition-colors"
                   >
-                    {s.label} ↗
+                    {s.label}
                   </a>
                 ))}
               </div>

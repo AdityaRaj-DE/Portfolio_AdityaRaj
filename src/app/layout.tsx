@@ -24,25 +24,25 @@ export const metadata: Metadata = {
         ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
         : "https://portfolio-aditya-raj.vercel.app")
   ),
-  title: `${PORTFOLIO_PROFILE.name} — Software Engineer`,
-  description: PORTFOLIO_PROFILE.subheadline,
+  title: PORTFOLIO_PROFILE.metaTitle,
+  description: PORTFOLIO_PROFILE.metaDescription,
   openGraph: {
-    title: `${PORTFOLIO_PROFILE.name} — ${PORTFOLIO_PROFILE.headline}`,
-    description: PORTFOLIO_PROFILE.subheadline,
+    title: PORTFOLIO_PROFILE.metaTitle,
+    description: PORTFOLIO_PROFILE.metaDescription,
     type: "website",
     images: [
       {
         url: "/og.png",
         width: 1200,
         height: 630,
-        alt: `${PORTFOLIO_PROFILE.name} — Software Engineer`,
+        alt: PORTFOLIO_PROFILE.metaTitle,
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: `${PORTFOLIO_PROFILE.name} — ${PORTFOLIO_PROFILE.headline}`,
-    description: PORTFOLIO_PROFILE.subheadline,
+    title: PORTFOLIO_PROFILE.metaTitle,
+    description: PORTFOLIO_PROFILE.metaDescription,
     images: ["/og.png"],
   },
 };

@@ -145,6 +145,8 @@ body {
 .pad-slot-7 { left: 63%; top: 18%; transition-delay: 390ms; }
 .pad-slot-8 { left: 35%; top: 79%; transition-delay: 440ms; }
 .pad-slot-9 { left: 64%; top: 78%; transition-delay: 490ms; }
+.pad-slot-10 { left: 49%; top: 12%; transition-delay: 540ms; }
+.pad-slot-11 { left: 49%; top: 84%; transition-delay: 590ms; }
 
 /* Organic open-water slots for the 4 project lily pads */
 .project-slot-0 { left: 22%; top: 24%; transition-delay: 60ms; }
@@ -163,6 +165,8 @@ body {
   .pad-slot-7 { left: 48%; top: 86%; }
   .pad-slot-8 { left: 26%; top: 83%; }
   .pad-slot-9 { left: 74%; top: 83%; }
+  .pad-slot-10 { left: 24%; top: 91%; }
+  .pad-slot-11 { left: 75%; top: 91%; }
 
   .project-slot-0 { left: 27%; top: 18%; }
   .project-slot-1 { left: 73%; top: 18%; }

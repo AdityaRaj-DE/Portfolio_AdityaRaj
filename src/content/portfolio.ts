@@ -3,14 +3,18 @@ import type {
   IntroFocusOption,
   PortfolioProfile,
   ProjectItem,
+  ScrollStageCopy,
   StackNode,
 } from "@/types/portfolio";
 
 export const PORTFOLIO_PROFILE: PortfolioProfile = {
   name: "Aditya Raj",
-  headline: "I build systems that hold up.",
+  metaTitle: "Aditya Raj — Software Developer",
+  metaDescription:
+    "Aditya Raj builds backend systems, distributed services, and developer tools. Projects include DotUp, Banking-System, Ride-Hive, and Smart Inventory.",
+  headline: "I'm Aditya.",
   subheadline:
-    "Software engineer focused on backend architecture, distributed real-time services, developer tooling, and full-stack products.",
+    "I build backend systems, distributed services, and developer tools that hold up.",
   // Single place to update contact email
   email: "adityarajk2002@gmail.com",
   github: "https://github.com/AdityaRaj-DE",
@@ -23,13 +27,29 @@ export const PORTFOLIO_PROFILE: PortfolioProfile = {
     },
   ],
   closingLine: "Let's build something that holds up.",
-  closingSubline:
-    "Open to engineering conversations around backend systems, distributed services, and developer tooling.",
+  closingSubline: "The fastest way to reach me is email or LinkedIn.",
+};
+
+export const SCROLL_COPY: ScrollStageCopy = {
+  labels: {
+    hello: "POND · 00/04",
+    intro: "SOFTWARE DEVELOPER",
+    skills: "POND · 02/04",
+    projects: "POND · 03/04",
+    contact: "POND · 04/04",
+  },
+  helloHint: "scroll",
+  skillsSub: "Tools I've shipped real systems with.",
+  projectsSub: "Four systems, each built around one hard problem.",
+  emailLabel: "Email",
+  copiedLabel: "Copied",
+  repoLabel: "Repo",
+  liveLabel: "Live",
 };
 
 export const NAV_ITEMS = [
   { id: "intro", label: "Intro", href: "#intro" },
-  { id: "work", label: "Work", href: "#work" },
+  { id: "work", label: "Skills", href: "#work" },
   { id: "projects", label: "Projects", href: "#projects" },
   { id: "contact", label: "Contact", href: "#contact" },
 ] as const;
@@ -67,14 +87,12 @@ export const STACK_NODES: StackNode[] = [
   { id: "React", label: "React", category: "ui" },
   { id: "Next.js", label: "Next.js", category: "ui" },
   { id: "PostgreSQL", label: "PostgreSQL", category: "data" },
-  { id: "Prisma", label: "Prisma", category: "data" },
   { id: "MySQL", label: "MySQL", category: "data" },
   { id: "MongoDB", label: "MongoDB", category: "data" },
-  { id: "Socket.io", label: "Socket.io", category: "runtime" },
+  { id: "Prisma", label: "Prisma", category: "data" },
   { id: "Docker", label: "Docker", category: "infra" },
-  { id: "Linux/shell", label: "Linux/shell", category: "infra" },
-  { id: "JWT/RBAC", label: "JWT/RBAC", category: "runtime" },
-  { id: "REST APIs", label: "REST APIs", category: "runtime" },
+  { id: "Socket.io", label: "Socket.io", category: "runtime" },
+  { id: "Linux", label: "Linux", category: "infra" },
   { id: "Tailwind CSS", label: "Tailwind CSS", category: "ui" },
 ];
 
@@ -147,73 +165,73 @@ export const PROJECTS: ProjectItem[] = [
     id: "dotup",
     index: "01",
     name: "DotUp",
-    tagline: "Linux workstation setup automation",
+    tagline: "Linux setup automation",
     summary:
-      "Detects tools, installs missing dependencies, repairs broken installs, configures the environment, and validates the workstation state. Supports Ubuntu, Debian, Pop!_OS, and Linux Mint fully; Fedora and Arch mostly.",
-    stack: ["TypeScript", "Node.js", "Linux/shell"],
+      "Sets up a fresh Linux machine: detects, installs, repairs, validates.",
+    stack: ["TypeScript", "Linux", "Shell"],
     repoUrl: "https://github.com/AdityaRaj-DE/DotUp",
     liveUrl: "https://dot-up-pied.vercel.app",
     caseStudy: {
       problem:
-        "Fresh Linux setups rely on fragile one-off shell scripts that fail mid-run, skip verification, and cannot safely re-run or repair broken environments.",
+        "Fresh Linux setups rely on fragile one-off shell scripts that fail mid-run and cannot safely re-run.",
       keyDecision:
-        "Model provisioning as an idempotent state pipeline with `--plan` dry-runs, SHA checksum verification, and a dedicated `dotup repair` recovery path.",
+        "Idempotent pipeline with `--plan` dry-runs, checksums, and `dotup repair`.",
       howItWorks:
-        "DotUp inspects installed binaries and distro package managers, previews planned actions in dry-run mode, verifies downloaded artifacts via checksums, applies configuration, and runs a final validation pass.",
+        "Inspects installed tools, previews actions, verifies checksums, applies configuration, and validates.",
     },
   },
   {
     id: "banking",
     index: "02",
     name: "Banking-System",
-    tagline: "ACID transfers with row-level locking",
+    tagline: "ACID transfers",
     summary:
-      "Full-stack banking platform built with React, Node.js, and MySQL behind Docker and Caddy. Enforces ACID transfers through stored procedures, row-level locking, authentication, and an admin SQL audit panel.",
-    stack: ["React", "Node.js", "MySQL", "Docker", "REST APIs", "JWT/RBAC"],
+      "Money transfers that stay correct under concurrency — ACID, row-level locking.",
+    stack: ["React", "Node.js", "MySQL", "Docker"],
     repoUrl: "https://github.com/AdityaRaj-DE/Banking-System",
     caseStudy: {
       problem:
-        "Concurrent balance updates in application memory risk race conditions, partial debits, and inconsistent ledger state.",
+        "Concurrent balance updates risk race conditions and inconsistent ledger state.",
       keyDecision:
-        "Push transfer atomicity and concurrency control into MySQL stored procedures with explicit row-level locking (`FOR UPDATE`) rather than relying on application-level checks.",
+        "Enforce atomicity inside MySQL stored procedures with row-level locking.",
       howItWorks:
-        "Incoming transfer requests authenticate at the API layer and invoke a transactional stored procedure that locks source and destination rows in deterministic order, validates funds, commits atomically, and exposes an admin SQL audit panel.",
+        "Authenticated requests run transactional stored procedures that lock rows and commit atomically.",
     },
   },
   {
     id: "ridehive",
     index: "03",
     name: "Ride-Hive",
-    tagline: "10-service ride-hailing architecture",
+    tagline: "10-service architecture",
     summary:
-      "Microservices ride-hailing platform composed of 10 services: API Gateway, Auth, Rider, Driver, Ride, Payment, Feedback, Notification, Pool, and Admin. Powered by MongoDB, Socket.io real-time updates, and Docker.",
-    stack: ["Node.js", "MongoDB", "Socket.io", "Docker", "REST APIs", "JWT/RBAC"],
+      "Ride-hailing split into 10 services, coordinated in real time.",
+    stack: ["Node.js", "MongoDB", "Socket.io", "Docker"],
     repoUrl: "https://github.com/AdityaRaj-DE/Ride-Hive",
     caseStudy: {
       problem:
-        "Coordinating rider matching, driver availability, pooling, payments, and live status updates in a single monolith tightly couples unrelated lifecycles.",
+        "Coupling rider matching, pooling, payments, and live status in one monolith.",
       keyDecision:
-        "Split the platform into 10 focused services behind an API Gateway, using MongoDB for domain state and Socket.io for low-latency state propagation.",
+        "Split into 10 services behind an API Gateway with Socket.io updates.",
       howItWorks:
-        "Client requests enter through the API Gateway, authenticate via Auth, dispatch through Ride and Pool/Driver matching, settle in Payment, and push real-time updates through Notification and Socket.io.",
+        "Requests route through the gateway to domain services and broadcast live updates via Socket.io.",
     },
   },
   {
     id: "inventory",
     index: "04",
     name: "Smart Inventory",
-    tagline: "RBAC inventory with grounded AI reports",
+    tagline: "RBAC inventory",
     summary:
-      "Inventory management system built with Next.js, PostgreSQL, Prisma, JWT auth, and strict RBAC (Admin and read-only Manager). Stock thresholds are classified in code before an AI model writes a grounded PDF report.",
-    stack: ["Next.js", "TypeScript", "PostgreSQL", "Prisma", "JWT/RBAC", "Tailwind CSS"],
+      "Inventory with role-based access; the AI narrates, it never invents the numbers.",
+    stack: ["Next.js", "PostgreSQL", "Prisma"],
     repoUrl: "https://github.com/AdityaRaj-DE/Smart-Inventory-Management-System",
     caseStudy: {
       problem:
-        "Delegating inventory math or status classification to an LLM introduces hallucinated totals and unreliable operational reports, while flat permissions risk accidental writes.",
+        "LLMs hallucinate stock math, and flat permissions risk unintended writes.",
       keyDecision:
-        "Compute all stock totals and thresholds deterministically in application code (low ≤ 10, healthy 11–100, overstock > 100) and enforce Admin vs. read-only Manager roles via JWT RBAC.",
+        "Compute stock thresholds in code and enforce Admin vs. read-only Manager roles.",
       howItWorks:
-        "The AI narrates; it never invents the numbers. PostgreSQL + Prisma queries compute exact quantities and threshold buckets first, then pass verified structured summaries to the report generator for PDF output.",
+        "Queries compute exact totals first, then pass verified summaries to generate PDF reports.",
     },
   },
 ];
