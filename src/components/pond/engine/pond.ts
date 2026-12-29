@@ -48,6 +48,7 @@ export interface PondWorld {
   decorativePadPresence: number;
   skillPadPresence: number;
   projectPadPresence: number;
+  lastPadMood: PondStateSnapshot["mood"];
   lowDetailMode: boolean;
   slowFrameStreak: number;
 }
@@ -152,6 +153,7 @@ export function createPondWorld(width: number, height: number): PondWorld {
     decorativePadPresence: 1,
     skillPadPresence: 0,
     projectPadPresence: 0,
+    lastPadMood: "intro",
     lowDetailMode: false,
     slowFrameStreak: 0,
   };
@@ -245,16 +247,21 @@ export function spawnRipple(
   y: number,
   strength = 0.7,
   accent: "emerald" | "water" = "water",
-  kind: "ring" | "wake" = "ring",
+  kind: "ring" | "wake" | "sink" = "ring",
   angle = 0
 ) {
   const slot = world.ripples.find((r) => !r.active) ?? world.ripples[0];
   slot.active = true;
   slot.x = x;
   slot.y = y;
-  slot.radius = kind === "wake" ? 6 : 4;
-  slot.maxRadius = (kind === "wake" ? 42 : 60) + strength * 72;
-  slot.opacity = 0.58 * Math.min(1.2, strength);
+  if (kind === "sink") {
+    slot.radius = 50 + strength * 44;
+    slot.maxRadius = 6;
+  } else {
+    slot.radius = kind === "wake" ? 6 : 8;
+    slot.maxRadius = (kind === "wake" ? 42 : 64) + strength * 76;
+  }
+  slot.opacity = 0.62 * Math.min(1.25, strength);
   slot.strength = strength;
   slot.accent = accent;
   slot.kind = kind;
@@ -504,6 +511,54 @@ export function stepPondWorld(
     pad.driftPhase += dt * 0.42;
   }
 
+  // Spawn a calm water ripple at each pad whenever a pad group dips or rises
+  if (snapshot.mood !== world.lastPadMood) {
+    const prevWasDecor =
+      world.lastPadMood === "intro" || world.lastPadMood === "contact";
+    const nextIsDecor =
+      snapshot.mood === "intro" || snapshot.mood === "contact";
+
+    if (prevWasDecor !== nextIsDecor) {
+      for (const pad of world.pads) {
+        spawnRipple(
+          world,
+          pad.x,
+          pad.y,
+          nextIsDecor ? 1.2 : 1.05,
+          nextIsDecor ? "emerald" : "water",
+          nextIsDecor ? "ring" : "sink"
+        );
+      }
+    }
+    if (world.lastPadMood === "work" || snapshot.mood === "work") {
+      const rising = snapshot.mood === "work";
+      for (const pad of world.skillPads) {
+        spawnRipple(
+          world,
+          pad.x,
+          pad.y,
+          rising ? 1.32 : 1.05,
+          rising ? "emerald" : "water",
+          rising ? "ring" : "sink"
+        );
+      }
+    }
+    if (world.lastPadMood === "projects" || snapshot.mood === "projects") {
+      const rising = snapshot.mood === "projects";
+      for (const pad of world.projectPads) {
+        spawnRipple(
+          world,
+          pad.x,
+          pad.y,
+          rising ? 1.4 : 1.1,
+          rising ? "emerald" : "water",
+          rising ? "ring" : "sink"
+        );
+      }
+    }
+    world.lastPadMood = snapshot.mood;
+  }
+
   // Dip decorative lily pads down when Skills or Projects labeled pads rise
   const targetPadPresence =
     snapshot.mood === "work" || snapshot.mood === "projects" ? 0 : 1;
@@ -569,10 +624,18 @@ export function stepPondWorld(
 
   for (const r of world.ripples) {
     if (!r.active) continue;
-    r.radius += (58 + r.strength * 24) * dt;
-    r.opacity -= 0.33 * dt;
-    if (r.opacity <= 0.01 || r.radius >= r.maxRadius) {
-      r.active = false;
+    if (r.kind === "sink") {
+      r.radius -= (48 + r.strength * 20) * dt;
+      r.opacity -= 0.42 * dt;
+      if (r.opacity <= 0.01 || r.radius <= r.maxRadius) {
+        r.active = false;
+      }
+    } else {
+      r.radius += (58 + r.strength * 24) * dt;
+      r.opacity -= 0.33 * dt;
+      if (r.opacity <= 0.01 || r.radius >= r.maxRadius) {
+        r.active = false;
+      }
     }
   }
 

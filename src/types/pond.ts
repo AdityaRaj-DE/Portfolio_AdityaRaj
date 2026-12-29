@@ -119,7 +119,7 @@ export interface Ripple {
   opacity: number;
   strength: number;
   accent: "emerald" | "water";
-  kind: "ring" | "wake";
+  kind: "ring" | "wake" | "sink";
   angle: number;
   seed: number;
 }
