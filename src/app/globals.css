@@ -99,6 +99,24 @@ body {
   );
 }
 
+@keyframes asciiBtnGlitch {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(-1.5px, 0.5px); }
+  50% { transform: translate(1.5px, -0.5px); }
+  75% { transform: translate(-1px, 0); }
+  100% { transform: translate(0, 0); }
+}
+
+.ascii-btn-glitch {
+  animation: asciiBtnGlitch 180ms steps(2, end);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ascii-btn-glitch {
+    animation: none;
+  }
+}
+
 .scroll-progress::-webkit-progress-value {
   background-color: var(--emerald);
 }

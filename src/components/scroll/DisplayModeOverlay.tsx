@@ -5,6 +5,7 @@ import { ArrowLeft, Clock, SlidersHorizontal } from "lucide-react";
 import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 import { pondStore } from "@/components/pond/pondStore";
 import { AsciiClockArt } from "@/components/scroll/AsciiClockArt";
+import { AsciiIconButton } from "@/components/scroll/AsciiIconButton";
 import { PondCustomizerDrawer } from "@/components/scroll/PondCustomizerDrawer";
 
 function formatLocalClock(): { time: string; dateLine: string } {
@@ -87,46 +88,32 @@ export function DisplayModeOverlay() {
         }`}
       >
         {isDisplay && (
-          <button
-            type="button"
+          <AsciiIconButton
+            ariaLabel={drawerOpen ? "Close pond editor" : "Open pond editor"}
+            active={drawerOpen}
+            icon={<SlidersHorizontal className="w-4 h-4" />}
             onClick={() => {
               setIdle(false);
               setDrawerOpen((open) => !open);
             }}
-            aria-label={drawerOpen ? "Close pond editor" : "Open pond editor"}
-            className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border backdrop-blur-md font-mono text-xs transition-colors ${
-              drawerOpen
-                ? "border-[var(--emerald)] bg-[var(--emerald-dim)] text-[var(--emerald)]"
-                : "border-[var(--border-strong)] bg-[var(--panel-bg)] text-[var(--text-secondary)] hover:text-[var(--emerald)] hover:border-[var(--emerald)]"
-            }`}
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Edit</span>
-          </button>
+          />
         )}
 
-        <button
-          type="button"
+        <AsciiIconButton
+          ariaLabel={isDisplay ? "Exit display mode" : "Switch to display mode"}
+          icon={
+            isDisplay ? (
+              <ArrowLeft className="w-4 h-4" />
+            ) : (
+              <Clock className="w-4 h-4" />
+            )
+          }
           onClick={() => {
             setIdle(false);
             setDrawerOpen(false);
             pondStore.setDisplayMode(!isDisplay);
           }}
-          aria-label={isDisplay ? "Exit display mode" : "Switch to display mode"}
-          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--panel-bg)] backdrop-blur-md font-mono text-xs text-[var(--text-secondary)] hover:text-[var(--emerald)] hover:border-[var(--emerald)] transition-colors"
-        >
-          {isDisplay ? (
-            <>
-              <ArrowLeft className="w-3.5 h-3.5 text-[var(--emerald)]" />
-              <span>Portfolio</span>
-            </>
-          ) : (
-            <>
-              <Clock className="w-3.5 h-3.5 text-[var(--emerald)]" />
-              <span>Display</span>
-            </>
-          )}
-        </button>
+        />
       </div>
 
       {/* Right-side modular Koi & Pond Editor */}
