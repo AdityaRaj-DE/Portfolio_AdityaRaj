@@ -194,6 +194,7 @@ export interface PondStateSnapshot {
   waterTheme: PondWaterTheme;
   koiCount: number;
   hasFed: boolean;
+  displayMode: boolean;
   exploredProjects: SimulationId[];
 }
 

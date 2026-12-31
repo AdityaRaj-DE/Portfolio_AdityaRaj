@@ -39,6 +39,7 @@ let state: PondStateSnapshot = {
   waterTheme: 1,
   koiCount: 5,
   hasFed: false,
+  displayMode: false,
   exploredProjects: [],
 };
 
@@ -121,6 +122,17 @@ export const pondStore = {
   setWaterTheme(waterTheme: PondWaterTheme) {
     if (state.waterTheme === waterTheme) return;
     state = { ...state, waterTheme };
+    emitState();
+  },
+
+  setDisplayMode(displayMode: boolean) {
+    if (state.displayMode === displayMode) return;
+    state = {
+      ...state,
+      displayMode,
+      mood: displayMode ? "intro" : state.mood,
+      openProject: displayMode ? null : state.openProject,
+    };
     emitState();
   },
 

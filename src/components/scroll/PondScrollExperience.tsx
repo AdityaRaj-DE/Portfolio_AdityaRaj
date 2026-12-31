@@ -81,6 +81,10 @@ export function PondScrollExperience() {
 
   const showProjectPads = stage === "projects";
 
+  if (pondSnapshot.displayMode) {
+    return null;
+  }
+
   return (
     <div className="relative">
       {/* Fixed viewport stage: text transforms in place without scrolling off-screen */}
