@@ -186,14 +186,14 @@ export function PondScrollExperience() {
             className="relative z-30 max-w-xs sm:max-w-md w-full px-4 py-3 text-center pointer-events-auto transition-all duration-500"
           >
             {openProjectItem.videoUrl && (
-              <div className="mb-3 overflow-hidden rounded-xl border border-[var(--emerald-border)] shadow-[0_12px_32px_rgba(1,9,11,0.75)] bg-[#041214]">
+              <div className="mb-2 mx-auto w-64 sm:w-80 overflow-hidden pond-video-pool opacity-90">
                 {reducedMotion && openProjectItem.posterUrl ? (
                   <Image
                     src={openProjectItem.posterUrl}
                     alt={`${openProjectItem.name} preview`}
                     width={640}
                     height={360}
-                    className="w-full aspect-video object-cover"
+                    className="w-full aspect-video object-cover scale-110"
                   />
                 ) : (
                   <video
@@ -204,7 +204,7 @@ export function PondScrollExperience() {
                     loop
                     muted
                     playsInline
-                    className="w-full aspect-video object-cover"
+                    className="w-full aspect-video object-cover scale-110"
                   />
                 )}
               </div>

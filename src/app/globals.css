@@ -84,6 +84,21 @@ body {
   image-rendering: auto;
 }
 
+.pond-video-pool {
+  -webkit-mask-image: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    #000 54%,
+    rgba(0, 0, 0, 0.65) 74%,
+    transparent 98%
+  );
+  mask-image: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    #000 54%,
+    rgba(0, 0, 0, 0.65) 74%,
+    transparent 98%
+  );
+}
+
 .scroll-progress::-webkit-progress-value {
   background-color: var(--emerald);
 }
