@@ -55,12 +55,6 @@ export function PondScrollExperience() {
           ? SCROLL_COPY.projectsSub
           : PORTFOLIO_PROFILE.closingSubline;
 
-  const scrambledLabel = useAsciiScramble(
-    SCROLL_COPY.labels[stage],
-    stage,
-    reducedMotion,
-    340
-  );
   const scrambledSubtitle = useAsciiScramble(
     targetSubtitle,
     stage,
@@ -113,10 +107,6 @@ export function PondScrollExperience() {
             openProjectItem ? "opacity-0 pointer-events-none" : "opacity-100"
           }`}
         >
-          <p className="font-mono text-xs sm:text-sm tracking-[0.28em] uppercase text-[var(--emerald)] mb-2">
-            {scrambledLabel}
-          </p>
-
           <h1 className="h-[110px] sm:h-[175px] flex items-center justify-center">
             <span className="sr-only">{targetTitle}</span>
             <AsciiWordArt
@@ -125,17 +115,9 @@ export function PondScrollExperience() {
             />
           </h1>
 
-          <p className="mt-2 font-mono text-base sm:text-lg text-[var(--text-secondary)] max-w-md mx-auto drop-shadow-[0_2px_10px_rgba(2,12,14,0.9)]">
-            {scrambledSubtitle}
-          </p>
-
-          {stage === "hello" && (
-            <p
-              className={`mt-6 font-mono text-xs text-[var(--text-muted)] transition-opacity duration-700 ${
-                pondSnapshot.hasFed ? "opacity-0" : "opacity-80"
-              }`}
-            >
-              click the water to feed the koi
+          {stage !== "hello" && (
+            <p className="mt-2 font-mono text-base sm:text-lg text-[var(--text-secondary)] max-w-md mx-auto drop-shadow-[0_2px_10px_rgba(2,12,14,0.9)]">
+              {scrambledSubtitle}
             </p>
           )}
 
@@ -257,6 +239,22 @@ export function PondScrollExperience() {
                 Close
               </button>
             </div>
+          </div>
+        )}
+
+        {/* Bottom hints for Hello stage */}
+        {stage === "hello" && (
+          <div className="fixed bottom-11 left-1/2 -translate-x-1/2 z-10 pointer-events-none text-center space-y-1.5">
+            <p className="font-mono text-sm sm:text-base tracking-widest uppercase text-[var(--text-secondary)] drop-shadow-[0_2px_10px_rgba(2,12,14,0.9)]">
+              {SCROLL_COPY.helloHint} ↓
+            </p>
+            <p
+              className={`font-mono text-xs text-[var(--text-muted)] transition-opacity duration-700 ${
+                pondSnapshot.hasFed ? "opacity-0" : "opacity-80"
+              }`}
+            >
+              click the water to feed the koi
+            </p>
           </div>
         )}
 
