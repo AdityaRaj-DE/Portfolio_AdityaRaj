@@ -121,49 +121,9 @@ export function PondCanvas() {
       }
     });
 
-    // Mouse drag state for water current (never blocks touch scroll)
-    let dragging = false;
-    let dragMoved = false;
-    let dragStartX = 0;
-    let dragStartY = 0;
-    let lastDragX = 0;
-    let lastDragY = 0;
-
-    const onPointerDown = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse" || e.button !== 0) return;
-      if (isInteractiveTarget(e.target)) return;
-      dragging = true;
-      dragMoved = false;
-      dragStartX = e.clientX;
-      dragStartY = e.clientY;
-      lastDragX = e.clientX;
-      lastDragY = e.clientY;
-    };
-
     let lastPointerRipple = 0;
     const onPointerMove = (e: PointerEvent) => {
       if (reducedMotion || e.pointerType === "touch") return;
-
-      if (dragging) {
-        const dist = Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY);
-        if (dist > 8) dragMoved = true;
-        if (dragMoved) {
-          const dx = e.clientX - lastDragX;
-          const dy = e.clientY - lastDragY;
-          lastDragX = e.clientX;
-          lastDragY = e.clientY;
-          pondStore.applyCurrent(
-            Math.max(-90, Math.min(90, dx * 4)),
-            Math.max(-90, Math.min(90, dy * 4))
-          );
-          const now = performance.now();
-          if (now - lastPointerRipple > 90) {
-            lastPointerRipple = now;
-            pondStore.ripple(e.clientX, e.clientY, 0.55, "water");
-          }
-          return;
-        }
-      }
 
       if (isInteractiveTarget(e.target)) {
         document.body.classList.remove("cursor-pointer");
@@ -190,15 +150,7 @@ export function PondCanvas() {
       }
     };
 
-    const onPointerUp = () => {
-      dragging = false;
-    };
-
     const onClick = (e: MouseEvent) => {
-      if (dragMoved) {
-        dragMoved = false;
-        return;
-      }
       if (isInteractiveTarget(e.target)) return;
       const world = worldRef.current;
       if (!world) return;
@@ -269,9 +221,7 @@ export function PondCanvas() {
 
     window.addEventListener("resize", configureSize);
     window.addEventListener("scroll", refreshAvoidRects, { passive: true });
-    window.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
-    window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("click", onClick);
     window.addEventListener("contextmenu", onContextMenu);
     window.addEventListener("keydown", onKeyDown);
@@ -327,9 +277,7 @@ export function PondCanvas() {
         unsubCmd();
         window.removeEventListener("resize", configureSize);
         window.removeEventListener("scroll", refreshAvoidRects);
-        window.removeEventListener("pointerdown", onPointerDown);
         window.removeEventListener("pointermove", onPointerMove);
-        window.removeEventListener("pointerup", onPointerUp);
         window.removeEventListener("click", onClick);
         window.removeEventListener("contextmenu", onContextMenu);
         window.removeEventListener("keydown", onKeyDown);
@@ -346,9 +294,7 @@ export function PondCanvas() {
       pondStore.registerSamplers(null);
       window.removeEventListener("resize", configureSize);
       window.removeEventListener("scroll", refreshAvoidRects);
-      window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("click", onClick);
       window.removeEventListener("contextmenu", onContextMenu);
       window.removeEventListener("keydown", onKeyDown);
