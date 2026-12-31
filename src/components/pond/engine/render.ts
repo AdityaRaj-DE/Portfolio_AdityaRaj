@@ -1,11 +1,13 @@
 import type {
   KoiEntity,
+  PondLightingState,
   PondStateSnapshot,
   RectBox,
 } from "@/types/pond";
 import { KOI_PALETTES, POND_CONFIG } from "../pondConfig";
 import { pondStore } from "../pondStore";
 import { drawPondFoliage } from "./foliage";
+import { computePondLighting } from "./lighting";
 import { drawLilyPads } from "./lilypads";
 import type { PondWorld } from "./pond";
 import { drawPondWater } from "./water";
@@ -167,7 +169,8 @@ function drawAsciiKoi(
   ctx: CanvasRenderingContext2D,
   koi: KoiEntity,
   snapshot: PondStateSnapshot,
-  headingBox: RectBox | null
+  headingBox: RectBox | null,
+  lighting: PondLightingState
 ) {
   const palette = KOI_PALETTES[koi.pattern];
   const scale = 1 - koi.depth * 0.24;
@@ -181,11 +184,11 @@ function drawAsciiKoi(
   const pelvic = segs[8];
   const tail = segs[segs.length - 1];
 
-  // 1. Depth-aware shadow (shallow koi cast a wider/farther shadow onto deeper koi & pond floor)
+  // 1. Depth-aware shadow (swings with sun/moon direction)
   const heightAboveFloor = 1 - koi.depth; // 1 = near surface, 0.25 = near floor
-  const shadowOffsetX = 6 + heightAboveFloor * 22;
-  const shadowOffsetY = 8 + heightAboveFloor * 28;
-  const shadowAlpha = 0.24 + heightAboveFloor * 0.24;
+  const shadowOffsetX = lighting.shadowDx * (7 + heightAboveFloor * 22);
+  const shadowOffsetY = lighting.shadowDy * (8 + heightAboveFloor * 26);
+  const shadowAlpha = (0.22 + heightAboveFloor * 0.22) * (lighting.shadowAlpha / 0.44);
 
   ctx.save();
   ctx.fillStyle = "#01090b";
@@ -389,11 +392,14 @@ export function renderPond(
   snapshot: PondStateSnapshot,
   nowSec: number
 ) {
-  const palette = POND_CONFIG.waterThemes[snapshot.waterTheme];
+  const lighting = computePondLighting(
+    snapshot.customization.timeOfDay,
+    snapshot.displayMode
+  );
   const hasZoom = world.cameraZoom > 1.001;
 
   if (hasZoom) {
-    ctx.fillStyle = palette.edge;
+    ctx.fillStyle = lighting.palette.edge;
     ctx.fillRect(0, 0, world.width, world.height);
     ctx.save();
     ctx.translate(world.width * 0.5, world.height * 0.5);
@@ -401,7 +407,7 @@ export function renderPond(
     ctx.translate(-world.cameraX, -world.cameraY);
   }
 
-  drawPondWater(ctx, world, palette, nowSec);
+  drawPondWater(ctx, world, lighting, nowSec);
 
   // Organic broken ASCII wave-packet ripples & V-shaped fish wakes (no rigid circles)
   ctx.save();
@@ -500,19 +506,31 @@ export function renderPond(
   const headingBox = pondStore.getHeadingBox();
   const sortedKoi = [...world.kois].sort((a, b) => b.depth - a.depth);
   for (const koi of sortedKoi) {
-    drawAsciiKoi(ctx, koi, snapshot, headingBox);
+    drawAsciiKoi(ctx, koi, snapshot, headingBox, lighting);
   }
 
   // High-detail ASCII lily pads float above koi (dipping during Projects)
   const hideProjectLabel =
     world.cameraZoom > 1.15 ? snapshot.openProject : null;
-  drawLilyPads(ctx, world.pads, nowSec, world.decorativePadPresence);
+  drawLilyPads(
+    ctx,
+    world.pads,
+    nowSec,
+    world.decorativePadPresence,
+    null,
+    lighting.shadowDx,
+    lighting.shadowDy,
+    lighting.shadowAlpha
+  );
   drawLilyPads(
     ctx,
     world.projectPads,
     nowSec,
     world.projectPadPresence,
-    hideProjectLabel
+    hideProjectLabel,
+    lighting.shadowDx,
+    lighting.shadowDy,
+    lighting.shadowAlpha
   );
 
   // Surrounding ASCII rocks & overhanging bushes sit above lily pads

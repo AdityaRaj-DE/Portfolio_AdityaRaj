@@ -41,6 +41,7 @@ const DEFAULT_CUSTOMIZATION: PondCustomization = {
   sizeMix: true,
   patternChoice: "mix",
   turnChoice: "mix",
+  timeOfDay: "auto",
 };
 
 type CommandListener = (cmd: PondCommand) => void;

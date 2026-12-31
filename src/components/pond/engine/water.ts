@@ -1,4 +1,4 @@
-import type { PondWaterPalette } from "@/types/pond";
+import type { PondLightingState } from "@/types/pond";
 import { clamp, lerp } from "./math";
 import type { PondWorld } from "./pond";
 
@@ -296,9 +296,10 @@ function getPondFloorCanvas(width: number, height: number): HTMLCanvasElement {
 export function drawPondWater(
   ctx: CanvasRenderingContext2D,
   world: PondWorld,
-  palette: PondWaterPalette,
+  lighting: PondLightingState,
   nowSec: number
 ) {
+  const { palette } = lighting;
   const { width, height } = world;
   const z = world.cameraZoom || 1;
   const halfW = (width * 0.5) / z;
@@ -308,8 +309,8 @@ export function drawPondWater(
   const viewRight = Math.max(width, world.cameraX + halfW + 24);
   const viewBottom = Math.max(height, world.cameraY + halfH + 24);
 
-  const sunX = width * 0.64;
-  const sunY = height * 0.44;
+  const sunX = width * lighting.celestialNx;
+  const sunY = height * lighting.celestialNy;
   const maxDim = Math.max(width, height);
   const minDim = Math.min(width, height);
 
@@ -514,6 +515,45 @@ export function drawPondWater(
       }
     }
   }
+
+  // Sun / Moon water reflection on one side of the pond
+  const moonStr = lighting.moonStrength;
+  const reflR = minDim * (0.14 + (1 - moonStr) * 0.06);
+  const reflGrad = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, reflR);
+  if (moonStr > 0.5) {
+    reflGrad.addColorStop(0, "rgba(219, 234, 254, 0.24)");
+    reflGrad.addColorStop(0.45, "rgba(186, 214, 255, 0.09)");
+    reflGrad.addColorStop(1, "rgba(186, 214, 255, 0)");
+  } else {
+    reflGrad.addColorStop(0, "rgba(255, 240, 198, 0.22)");
+    reflGrad.addColorStop(0.45, "rgba(255, 224, 162, 0.08)");
+    reflGrad.addColorStop(1, "rgba(255, 224, 162, 0)");
+  }
+  ctx.fillStyle = reflGrad;
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, reflR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Broken horizontal ASCII reflection column shimmering on the water
+  ctx.save();
+  ctx.font = "11px monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = moonStr > 0.5 ? "#dbeafe" : "#fef0c7";
+  for (let row = 0; row < 10; row++) {
+    const ry = sunY - 12 + row * 12;
+    const spread = (1 - row / 11) * (moonStr > 0.5 ? 28 : 42) + 12;
+    const sway = Math.sin(nowSec * 1.1 + row * 0.85) * 6;
+    const segs = 3 + (row % 3);
+    for (let s = 0; s < segs; s++) {
+      const frac = segs === 1 ? 0 : (s / (segs - 1)) * 2 - 1;
+      const rx = sunX + frac * spread + sway;
+      const shimmer = 0.45 + 0.55 * Math.sin(nowSec * 1.8 + row * 1.3 + s * 2.1);
+      ctx.globalAlpha = (1 - row / 11) * (0.14 + shimmer * 0.24);
+      ctx.fillText(row % 2 === 0 ? "~" : "-", rx, ry);
+    }
+  }
+  ctx.restore();
 
   // Rising bubbles
   for (const b of world.bubbles) {

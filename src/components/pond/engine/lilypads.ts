@@ -475,7 +475,10 @@ export function drawLilyPads(
   pads: LilyPad[],
   nowSec: number,
   presence = 1,
-  hideLabelId: string | null = null
+  hideLabelId: string | null = null,
+  shadowDx = 0.85,
+  shadowDy = 1.0,
+  shadowAlpha = 0.44
 ) {
   if (typeof document === "undefined" || presence < 0.02) return;
 
@@ -496,8 +499,8 @@ export function drawLilyPads(
 
     // 1. Cast shadow onto water & any fish swimming underneath
     ctx.save();
-    ctx.globalAlpha = 0.44 * presence;
-    ctx.translate(drawX + 12, drawY + 15);
+    ctx.globalAlpha = shadowAlpha * presence;
+    ctx.translate(drawX + shadowDx * 14, drawY + shadowDy * 16);
     ctx.rotate(pad.rotation);
     ctx.scale(bobScale, bobScale);
     ctx.drawImage(shadow, -shadow.width * 0.5, -shadow.height * 0.5);

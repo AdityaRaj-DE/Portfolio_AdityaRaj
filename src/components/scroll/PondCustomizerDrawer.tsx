@@ -7,6 +7,7 @@ import type {
   KoiPatternChoice,
   KoiTurnChoice,
   PondStateSnapshot,
+  TimeOfDayChoice,
 } from "@/types/pond";
 
 const PATTERN_OPTIONS: ReadonlyArray<{ id: KoiPatternChoice; label: string }> = [
@@ -22,6 +23,14 @@ const TURN_OPTIONS: ReadonlyArray<{ id: KoiTurnChoice; label: string }> = [
   { id: "subtle-arc", label: "Subtle" },
   { id: "balanced", label: "Balanced" },
   { id: "snappy", label: "Snappy" },
+];
+
+const TIME_OPTIONS: ReadonlyArray<{ id: TimeOfDayChoice; label: string }> = [
+  { id: "auto", label: "Auto" },
+  { id: "dawn", label: "Dawn" },
+  { id: "day", label: "Day" },
+  { id: "dusk", label: "Dusk" },
+  { id: "night", label: "Night" },
 ];
 
 export function PondCustomizerDrawer({
@@ -171,6 +180,28 @@ export function PondCustomizerDrawer({
                 dimmed={!active}
                 onClick={() =>
                   pondStore.setCustomization({ turnChoice: opt.id })
+                }
+              />
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Sun / Moon Lighting */}
+      <div className="space-y-1.5">
+        <span className="block text-white/70">Sky &amp; Reflection</span>
+        <div className="flex flex-wrap gap-1.5">
+          {TIME_OPTIONS.map((opt) => {
+            const active = customization.timeOfDay === opt.id;
+            return (
+              <AsciiIconButton
+                key={opt.id}
+                ariaLabel={`Lighting ${opt.label}`}
+                label={opt.label}
+                active={active}
+                dimmed={!active}
+                onClick={() =>
+                  pondStore.setCustomization({ timeOfDay: opt.id })
                 }
               />
             );

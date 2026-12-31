@@ -14,6 +14,19 @@ export type KoiTurnStyle = "subtle-arc" | "balanced" | "snappy";
 
 export type KoiTurnChoice = "mix" | KoiTurnStyle;
 
+export type TimeOfDayChoice = "auto" | "dawn" | "day" | "dusk" | "night";
+
+export interface PondLightingState {
+  hour: number;
+  moonStrength: number;
+  shadowDx: number;
+  shadowDy: number;
+  shadowAlpha: number;
+  celestialNx: number;
+  celestialNy: number;
+  palette: PondWaterPalette;
+}
+
 export interface PondCustomization {
   speedScale: number;
   sizeScale: number;
@@ -21,6 +34,7 @@ export interface PondCustomization {
   sizeMix: boolean;
   patternChoice: KoiPatternChoice;
   turnChoice: KoiTurnChoice;
+  timeOfDay: TimeOfDayChoice;
 }
 
 export type PondObstacleKind = "rock" | "bush";
