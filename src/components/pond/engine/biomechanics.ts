@@ -49,7 +49,8 @@ export function integrateFishSpeed(
   seekingFood: boolean,
   startled: boolean,
   calmness: number,
-  dt: number
+  dt: number,
+  speedScale = 1
 ) {
   const { movement, biomechanics } = POND_CONFIG;
 
@@ -65,18 +66,19 @@ export function integrateFishSpeed(
       ? movement.baseSpeed * calmScale * 0.58
       : movement.baseSpeed * calmScale * 0.22;
 
-  const desiredSpeed = Math.max(
-    turnFloor,
-    movement.baseSpeed *
-      calmScale *
-      koi.cruiseSpeedFactor *
-      (0.42 + 0.68 * koi.beat) *
-      hurry
-  );
+  const desiredSpeed =
+    Math.max(
+      turnFloor,
+      movement.baseSpeed *
+        calmScale *
+        koi.cruiseSpeedFactor *
+        (0.42 + 0.68 * koi.beat) *
+        hurry
+    ) * speedScale;
 
   const thrustDrive = desiredSpeed * biomechanics.waterDrag;
   const accel = thrustDrive - koi.speed * biomechanics.waterDrag;
-  koi.speed = clamp(koi.speed + accel * dt, 8, movement.maxSpeed);
+  koi.speed = clamp(koi.speed + accel * dt, 6, movement.maxSpeed * speedScale);
 }
 
 /**

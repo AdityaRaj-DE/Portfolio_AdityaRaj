@@ -24,7 +24,7 @@ import {
   resolvePadBounds,
 } from "./lilypads";
 import { easeInOutCubic, lerp } from "./math";
-import { computeKoiLength, createKoiList, stepKoi } from "./koi";
+import { computeKoiLength, createKoiList, createSingleKoi, stepKoi } from "./koi";
 
 export interface PondWorld {
   width: number;
@@ -664,6 +664,13 @@ export function stepPondWorld(
   }
 
   for (const koi of world.kois) {
+    const effectiveSpeedFactor = snapshot.customization.speedMix
+      ? koi.speedFactor
+      : 1;
+    const effectiveSizeFactor = snapshot.customization.sizeMix
+      ? koi.sizeFactor
+      : 1;
+
     stepKoi(
       koi,
       world.kois,
@@ -681,8 +688,23 @@ export function stepPondWorld(
         pellet.active = false;
         koi.kick = 1;
         spawnRipple(world, pellet.x, pellet.y, 0.55, "water");
-      }
+      },
+      snapshot.customization.speedScale * effectiveSpeedFactor
     );
+
+    const targetLen = computeKoiLength(
+      world.width,
+      world.height,
+      effectiveSizeFactor * snapshot.customization.sizeScale
+    );
+    koi.length = lerp(koi.length, targetLen, Math.min(1, dt * 6));
+
+    if (snapshot.customization.patternChoice !== "mix") {
+      koi.pattern = snapshot.customization.patternChoice;
+    }
+    if (snapshot.customization.turnChoice !== "mix") {
+      koi.turnStyle = snapshot.customization.turnChoice;
+    }
 
     // Subtle V-shaped tail wake during active tail kicks
     if (koi.kick > 0.65 && Math.random() < dt * 2.4) {
@@ -702,4 +724,65 @@ export function triggerHappyProjectKoi(
   koi.happyUntil = nowSec + 2.2;
   const head = koi.segments[0];
   spawnRipple(world, head.x, head.y, 1.15, "emerald");
+}
+
+export function addKoiToWorld(
+  world: PondWorld,
+  patternChoice: PondStateSnapshot["customization"]["patternChoice"]
+) {
+  if (world.kois.length >= 12) return;
+  const nextId = world.kois.reduce((m, k) => Math.max(m, k.id), -1) + 1;
+  const patternOverride = patternChoice === "mix" ? undefined : patternChoice;
+  const newKoi = createSingleKoi(
+    nextId,
+    world.width,
+    world.height,
+    world.obstacles,
+    world.kois,
+    patternOverride
+  );
+  world.kois.push(newKoi);
+  const head = newKoi.segments[0];
+  spawnRipple(world, head.x, head.y, 1.15, "emerald");
+}
+
+export function removeKoiFromWorld(world: PondWorld) {
+  if (world.kois.length <= 1) return;
+  const removed = world.kois.pop();
+  if (removed) {
+    const head = removed.segments[0];
+    spawnRipple(world, head.x, head.y, 0.85, "water", "sink");
+  }
+}
+
+export function randomizePondEnvironment(world: PondWorld) {
+  world.obstacles = createPondObstacles(world.width, world.height);
+  world.pads = createLilyPads(world.width, world.height, world.obstacles);
+  for (const pad of world.pads) {
+    spawnRipple(world, pad.x, pad.y, 1.1, "emerald");
+  }
+}
+
+export function randomizeKoiSizes(world: PondWorld) {
+  for (const koi of world.kois) {
+    koi.sizeFactor = 0.72 + Math.random() * 0.65;
+    const head = koi.segments[0];
+    spawnRipple(world, head.x, head.y, 0.7, "water");
+  }
+}
+
+export function randomizeKoiSpeeds(world: PondWorld) {
+  for (const koi of world.kois) {
+    koi.speedFactor = 0.6 + Math.random() * 0.95;
+    koi.kick = Math.max(koi.kick, 0.65);
+    const head = koi.segments[0];
+    spawnRipple(world, head.x, head.y, 0.7, "water");
+  }
+}
+
+export function resetWorldKoi(world: PondWorld) {
+  const count = world.isMobile
+    ? POND_CONFIG.mobileKoiCount
+    : POND_CONFIG.desktopKoiCount;
+  world.kois = createKoiList(count, world.width, world.height, world.obstacles);
 }

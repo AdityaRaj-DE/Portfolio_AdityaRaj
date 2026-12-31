@@ -6,9 +6,22 @@ export type PondWaterTheme = 1 | 2 | 3;
 
 export type KoiPattern = "kohaku" | "sanke" | "yamabuki" | "showa";
 
+export type KoiPatternChoice = "mix" | KoiPattern;
+
 export type KoiMotionPhase = "glide" | "turn";
 
 export type KoiTurnStyle = "subtle-arc" | "balanced" | "snappy";
+
+export type KoiTurnChoice = "mix" | KoiTurnStyle;
+
+export interface PondCustomization {
+  speedScale: number;
+  sizeScale: number;
+  speedMix: boolean;
+  sizeMix: boolean;
+  patternChoice: KoiPatternChoice;
+  turnChoice: KoiTurnChoice;
+}
 
 export type PondObstacleKind = "rock" | "bush";
 
@@ -75,6 +88,7 @@ export interface KoiEntity {
   baseDepth: number;
   length: number;
   sizeFactor: number;
+  speedFactor: number;
   phase: number;
   motionPhase: KoiMotionPhase;
   phaseEndsAt: number;
@@ -195,6 +209,7 @@ export interface PondStateSnapshot {
   koiCount: number;
   hasFed: boolean;
   displayMode: boolean;
+  customization: PondCustomization;
   exploredProjects: SimulationId[];
 }
 

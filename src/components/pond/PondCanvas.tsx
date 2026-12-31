@@ -6,9 +6,15 @@ import { POND_CONFIG } from "./pondConfig";
 import { pondStore } from "./pondStore";
 import { usePondSection } from "./usePondSection";
 import {
+  addKoiToWorld,
   createPondWorld,
   dropFood,
   handleWaterClick,
+  randomizeKoiSizes,
+  randomizeKoiSpeeds,
+  randomizePondEnvironment,
+  removeKoiFromWorld,
+  resetWorldKoi,
   resizePondWorld,
   screenToWorld,
   spawnRipple,
@@ -118,6 +124,21 @@ export function PondCanvas() {
         };
       } else if (cmd.type === "happy") {
         triggerHappyProjectKoi(world, cmd.projectId, nowSec);
+      } else if (cmd.type === "addKoi") {
+        addKoiToWorld(world, pondStore.getSnapshot().customization.patternChoice);
+        pondStore.setKoiCount(world.kois.length);
+      } else if (cmd.type === "removeKoi") {
+        removeKoiFromWorld(world);
+        pondStore.setKoiCount(world.kois.length);
+      } else if (cmd.type === "randomize") {
+        randomizePondEnvironment(world);
+      } else if (cmd.type === "randomizeFishSizes") {
+        randomizeKoiSizes(world);
+      } else if (cmd.type === "randomizeFishSpeeds") {
+        randomizeKoiSpeeds(world);
+      } else if (cmd.type === "resetKoi") {
+        resetWorldKoi(world);
+        pondStore.setKoiCount(world.kois.length);
       }
     });
 

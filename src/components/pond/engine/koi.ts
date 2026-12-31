@@ -53,106 +53,112 @@ export function computeKoiLength(
   return base * sizeFactor;
 }
 
+export function createSingleKoi(
+  id: number,
+  width: number,
+  height: number,
+  obstacles: PondObstacle[],
+  existingKoi: KoiEntity[],
+  patternOverride?: KoiPattern
+): KoiEntity {
+  const ambientPatterns: KoiPattern[] = ["kohaku", "sanke", "yamabuki", "showa"];
+  const turnStyles: KoiTurnStyle[] = ["subtle-arc", "balanced", "snappy"];
+  const meta = PROJECT_KOI_META[id];
+  const pattern =
+    patternOverride ??
+    (meta ? meta.pattern : ambientPatterns[id % ambientPatterns.length]);
+
+  let startX = width * (0.2 + Math.random() * 0.6);
+  let startY = height * (0.2 + Math.random() * 0.6);
+  for (let attempt = 0; attempt < 16; attempt++) {
+    const tooCloseToKoi = existingKoi.some(
+      (other) =>
+        Math.hypot(other.segments[0].x - startX, other.segments[0].y - startY) <
+        110
+    );
+    const insideObstacle = obstacles.some(
+      (obs) => Math.hypot(obs.x - startX, obs.y - startY) < obs.radius + 32
+    );
+    if (!tooCloseToKoi && !insideObstacle) break;
+    startX = width * (0.2 + Math.random() * 0.6);
+    startY = height * (0.2 + Math.random() * 0.6);
+  }
+
+  const sa = Math.random() * Math.PI * 2;
+  const sizeFactor = randomInRange(POND_CONFIG.size.individualScaleRange);
+  const length = computeKoiLength(width, height, sizeFactor);
+  const segLen = length / (SEGMENT_COUNT - 1);
+
+  const segments: KoiSegment[] = [];
+  const renderSegments: KoiSegment[] = [];
+  for (let s = 0; s < SEGMENT_COUNT; s++) {
+    const seg = {
+      x: startX - Math.cos(sa) * s * segLen,
+      y: startY - Math.sin(sa) * s * segLen,
+      angle: sa,
+    };
+    segments.push(seg);
+    renderSegments.push({ ...seg });
+  }
+
+  const initialSpeedFactor = randomInRange(POND_CONFIG.movement.glideSpeedRange);
+  const baseDepth =
+    id === 0
+      ? 0.05 + Math.random() * 0.1
+      : 0.08 + Math.random() * 0.62;
+
+  return {
+    id,
+    tag: meta?.tag,
+    projectId: meta?.projectId,
+    pattern,
+    segments,
+    renderSegments,
+    vx: Math.cos(sa) * POND_CONFIG.movement.baseSpeed * initialSpeedFactor,
+    vy: Math.sin(sa) * POND_CONFIG.movement.baseSpeed * initialSpeedFactor,
+    angle: sa,
+    speed: POND_CONFIG.movement.baseSpeed * initialSpeedFactor,
+    targetSpeed: POND_CONFIG.movement.baseSpeed * initialSpeedFactor,
+    depth: baseDepth,
+    targetDepth: baseDepth,
+    baseDepth,
+    length,
+    sizeFactor,
+    speedFactor: 0.86 + Math.random() * 0.28,
+    phase: id * 1.9,
+    motionPhase: "glide",
+    phaseEndsAt: randomInRange(POND_CONFIG.movement.glideDurationRange),
+    cruiseSpeedFactor: initialSpeedFactor,
+    turnRate: (Math.random() * 2 - 1) * POND_CONFIG.movement.glideDriftRateMax,
+    turnStyle: turnStyles[id % turnStyles.length],
+    beat: 0.5,
+    kick: 0,
+    flee: 0,
+    fleeAngle: sa,
+    swimEnergy: 0.25,
+    nextKickAt: randomInRange(POND_CONFIG.biomechanics.kickIntervalRange),
+    kickEndsAt: 0,
+    turnCurvature: 0,
+    snappyTurnUntil: 0,
+    leftFinAngle: 1.12,
+    rightFinAngle: 1.12,
+    tailAngleOffset: 0,
+    happyUntil: 0,
+    startleUntil: 0,
+    blockedTime: 0,
+  };
+}
+
 export function createKoiList(
   count: number,
   width: number,
   height: number,
   obstacles: PondObstacle[] = []
 ): KoiEntity[] {
-  const ambientPatterns: KoiPattern[] = ["kohaku", "sanke", "yamabuki"];
-  const turnStyles: KoiTurnStyle[] = ["subtle-arc", "balanced", "snappy"];
   const kois: KoiEntity[] = [];
-
   for (let i = 0; i < count; i++) {
-    const meta = PROJECT_KOI_META[i];
-    const pattern = meta
-      ? meta.pattern
-      : ambientPatterns[i % ambientPatterns.length];
-
-    // Random spawn position in open water away from other koi and rocks/bushes
-    let startX = width * (0.2 + Math.random() * 0.6);
-    let startY = height * (0.2 + Math.random() * 0.6);
-    for (let attempt = 0; attempt < 14; attempt++) {
-      const tooCloseToKoi = kois.some(
-        (other) =>
-          Math.hypot(other.segments[0].x - startX, other.segments[0].y - startY) <
-          120
-      );
-      const insideObstacle = obstacles.some(
-        (obs) => Math.hypot(obs.x - startX, obs.y - startY) < obs.radius + 32
-      );
-      if (!tooCloseToKoi && !insideObstacle) break;
-      startX = width * (0.2 + Math.random() * 0.6);
-      startY = height * (0.2 + Math.random() * 0.6);
-    }
-    const sa = Math.random() * Math.PI * 2;
-
-    const sizeFactor = randomInRange(POND_CONFIG.size.individualScaleRange);
-    const length = computeKoiLength(width, height, sizeFactor);
-    const segLen = length / (SEGMENT_COUNT - 1);
-
-    const segments: KoiSegment[] = [];
-    const renderSegments: KoiSegment[] = [];
-    for (let s = 0; s < SEGMENT_COUNT; s++) {
-      const seg = {
-        x: startX - Math.cos(sa) * s * segLen,
-        y: startY - Math.sin(sa) * s * segLen,
-        angle: sa,
-      };
-      segments.push(seg);
-      renderSegments.push({ ...seg });
-    }
-
-    const initialSpeedFactor = randomInRange(POND_CONFIG.movement.glideSpeedRange);
-    // Randomize depth so some koi swim near the surface and some deeper
-    const baseDepth =
-      i === 0
-        ? 0.05 + Math.random() * 0.1
-        : i === count - 1
-          ? 0.52 + Math.random() * 0.2
-          : 0.06 + Math.random() * 0.64;
-
-    kois.push({
-      id: i,
-      tag: meta?.tag,
-      projectId: meta?.projectId,
-      pattern,
-      segments,
-      renderSegments,
-      vx: Math.cos(sa) * POND_CONFIG.movement.baseSpeed * initialSpeedFactor,
-      vy: Math.sin(sa) * POND_CONFIG.movement.baseSpeed * initialSpeedFactor,
-      angle: sa,
-      speed: POND_CONFIG.movement.baseSpeed * initialSpeedFactor,
-      targetSpeed: POND_CONFIG.movement.baseSpeed * initialSpeedFactor,
-      depth: baseDepth,
-      targetDepth: baseDepth,
-      baseDepth,
-      length,
-      sizeFactor,
-      phase: i * 1.9,
-      motionPhase: "glide",
-      phaseEndsAt: randomInRange(POND_CONFIG.movement.glideDurationRange),
-      cruiseSpeedFactor: initialSpeedFactor,
-      turnRate: (Math.random() * 2 - 1) * POND_CONFIG.movement.glideDriftRateMax,
-      turnStyle: turnStyles[i % turnStyles.length],
-      beat: 0.5,
-      kick: 0,
-      flee: 0,
-      fleeAngle: sa,
-      swimEnergy: 0.25,
-      nextKickAt: randomInRange(POND_CONFIG.biomechanics.kickIntervalRange),
-      kickEndsAt: 0,
-      turnCurvature: 0,
-      snappyTurnUntil: 0,
-      leftFinAngle: 1.12,
-      rightFinAngle: 1.12,
-      tailAngleOffset: 0,
-      happyUntil: 0,
-      startleUntil: 0,
-      blockedTime: 0,
-    });
+    kois.push(createSingleKoi(i, width, height, obstacles, kois));
   }
-
   return kois;
 }
 
@@ -169,7 +175,8 @@ export function stepKoi(
   dt: number,
   nowSec: number,
   calmness: number,
-  onEatPellet: (pellet: FoodPellet) => void
+  onEatPellet: (pellet: FoodPellet) => void,
+  speedScale = 1
 ) {
   const head = koi.segments[0];
   const startled = koi.startleUntil > nowSec || koi.flee > 0.1;
@@ -226,7 +233,7 @@ export function stepKoi(
   );
 
   // 4. Thrust-driven speed integration & surface-rise when eating
-  integrateFishSpeed(koi, seekingFood, startled, calmness, dt);
+  integrateFishSpeed(koi, seekingFood, startled, calmness, dt, speedScale);
   const desiredDepth = seekingFood ? 0.04 : koi.targetDepth;
   koi.depth = lerp(koi.depth, desiredDepth, Math.min(1, dt * 1.8));
 

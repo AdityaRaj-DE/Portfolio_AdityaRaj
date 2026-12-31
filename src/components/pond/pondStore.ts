@@ -1,4 +1,5 @@
 import type {
+  PondCustomization,
   PondMood,
   PondStateSnapshot,
   PondWaterTheme,
@@ -25,7 +26,22 @@ type PondCommand =
   | { type: "ripple"; x: number; y: number; strength: number; accent: "emerald" | "water" }
   | { type: "attract"; x: number; y: number; projectId?: SimulationId }
   | { type: "current"; vx: number; vy: number }
-  | { type: "happy"; projectId: SimulationId };
+  | { type: "happy"; projectId: SimulationId }
+  | { type: "addKoi" }
+  | { type: "removeKoi" }
+  | { type: "randomize" }
+  | { type: "randomizeFishSizes" }
+  | { type: "randomizeFishSpeeds" }
+  | { type: "resetKoi" };
+
+const DEFAULT_CUSTOMIZATION: PondCustomization = {
+  speedScale: 1,
+  sizeScale: 1,
+  speedMix: true,
+  sizeMix: true,
+  patternChoice: "mix",
+  turnChoice: "mix",
+};
 
 type CommandListener = (cmd: PondCommand) => void;
 
@@ -40,6 +56,7 @@ let state: PondStateSnapshot = {
   koiCount: 5,
   hasFed: false,
   displayMode: false,
+  customization: { ...DEFAULT_CUSTOMIZATION },
   exploredProjects: [],
 };
 
@@ -134,6 +151,56 @@ export const pondStore = {
       openProject: displayMode ? null : state.openProject,
     };
     emitState();
+  },
+
+  setCustomization(partial: Partial<PondCustomization>) {
+    state = {
+      ...state,
+      customization: { ...state.customization, ...partial },
+    };
+    emitState();
+  },
+
+  addKoi() {
+    emitCommand({ type: "addKoi" });
+  },
+
+  removeKoi() {
+    emitCommand({ type: "removeKoi" });
+  },
+
+  randomizeEnvironment() {
+    emitCommand({ type: "randomize" });
+  },
+
+  toggleSpeedMix() {
+    const next = !state.customization.speedMix;
+    state = {
+      ...state,
+      customization: { ...state.customization, speedMix: next },
+    };
+    emitState();
+    if (next) emitCommand({ type: "randomizeFishSpeeds" });
+  },
+
+  toggleSizeMix() {
+    const next = !state.customization.sizeMix;
+    state = {
+      ...state,
+      customization: { ...state.customization, sizeMix: next },
+    };
+    emitState();
+    if (next) emitCommand({ type: "randomizeFishSizes" });
+  },
+
+  resetCustomization() {
+    state = {
+      ...state,
+      paused: false,
+      customization: { ...DEFAULT_CUSTOMIZATION },
+    };
+    emitState();
+    emitCommand({ type: "resetKoi" });
   },
 
   feed(x: number, y: number) {

@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Clock, ArrowLeft } from "lucide-react";
+import { ArrowLeft, Clock, SlidersHorizontal } from "lucide-react";
 import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 import { pondStore } from "@/components/pond/pondStore";
 import { AsciiClockArt } from "@/components/scroll/AsciiClockArt";
+import { PondCustomizerDrawer } from "@/components/scroll/PondCustomizerDrawer";
 
 function formatLocalClock(): { time: string; dateLine: string } {
   const now = new Date();
@@ -34,12 +35,13 @@ export function DisplayModeOverlay() {
     () => "00:00|Today"
   );
   const [idle, setIdle] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const [timeText, dateLine] = clockData.split("|");
   const isDisplay = pondSnapshot.displayMode;
 
   useEffect(() => {
-    if (!isDisplay) return;
+    if (!isDisplay || drawerOpen) return;
 
     let timer = 0;
     const resetIdle = () => {
@@ -61,24 +63,53 @@ export function DisplayModeOverlay() {
       window.removeEventListener("keydown", resetIdle);
       window.removeEventListener("touchstart", resetIdle);
     };
-  }, [isDisplay]);
+  }, [isDisplay, drawerOpen]);
 
-  const controlsHidden = isDisplay && idle;
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawerOpen]);
+
+  const controlsHidden = isDisplay && !drawerOpen && idle;
 
   return (
     <>
-      {/* Top-right Display Mode toggle (auto-hides in Display Mode when cursor is idle) */}
+      {/* Top-right Display Mode & Pond Editor controls */}
       <div
-        className={`fixed top-4 right-4 z-40 transition-opacity duration-700 ${
+        className={`fixed top-4 right-4 z-40 flex items-center gap-2 transition-opacity duration-700 ${
           controlsHidden
             ? "opacity-0 pointer-events-none"
             : "opacity-100 pointer-events-auto"
         }`}
       >
+        {isDisplay && (
+          <button
+            type="button"
+            onClick={() => {
+              setIdle(false);
+              setDrawerOpen((open) => !open);
+            }}
+            aria-label={drawerOpen ? "Close pond editor" : "Open pond editor"}
+            className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border backdrop-blur-md font-mono text-xs transition-colors ${
+              drawerOpen
+                ? "border-[var(--emerald)] bg-[var(--emerald-dim)] text-[var(--emerald)]"
+                : "border-[var(--border-strong)] bg-[var(--panel-bg)] text-[var(--text-secondary)] hover:text-[var(--emerald)] hover:border-[var(--emerald)]"
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>Edit</span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={() => {
             setIdle(false);
+            setDrawerOpen(false);
             pondStore.setDisplayMode(!isDisplay);
           }}
           aria-label={isDisplay ? "Exit display mode" : "Switch to display mode"}
@@ -97,6 +128,14 @@ export function DisplayModeOverlay() {
           )}
         </button>
       </div>
+
+      {/* Right-side modular Koi & Pond Editor */}
+      {isDisplay && drawerOpen && (
+        <PondCustomizerDrawer
+          snapshot={pondSnapshot}
+          onClose={() => setDrawerOpen(false)}
+        />
+      )}
 
       {/* Centered ASCII Clock in Display Mode */}
       {isDisplay && (
