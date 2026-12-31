@@ -2,6 +2,7 @@
 
 import { Minus, Pause, Play, Plus, RotateCcw, Shuffle, X } from "lucide-react";
 import { pondStore } from "@/components/pond/pondStore";
+import { AsciiIconButton } from "@/components/scroll/AsciiIconButton";
 import type {
   KoiPatternChoice,
   KoiTurnChoice,
@@ -36,71 +37,58 @@ export function PondCustomizerDrawer({
     <aside
       aria-label="Pond and koi controls"
       data-pond-panel
-      className="fixed top-14 right-4 z-40 w-72 sm:w-80 pond-panel p-4 space-y-4 font-mono text-xs text-[var(--text-primary)] shadow-2xl"
+      className="fixed top-14 right-4 z-40 w-72 sm:w-80 rounded-lg border border-white/15 bg-[#041214]/60 backdrop-blur-md p-4 space-y-4 font-mono text-xs text-[#f0f7f5] shadow-2xl"
     >
-      <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
-        <span className="tracking-[0.2em] uppercase text-[var(--emerald)]">
-          Koi &amp; Pond
+      <div className="flex items-center justify-between border-b border-white/12 pb-2.5">
+        <span className="tracking-[0.2em] uppercase text-white/90">
+          [ Koi &amp; Pond ]
         </span>
-        <button
-          type="button"
+        <AsciiIconButton
+          ariaLabel="Close pond controls"
+          icon={<X className="w-3.5 h-3.5" />}
           onClick={onClose}
-          aria-label="Close pond controls"
-          className="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        />
       </div>
 
       {/* Koi Count */}
       <div className="flex items-center justify-between">
-        <span className="text-[var(--text-secondary)]">Koi Count</span>
+        <span className="text-white/70">Koi Count</span>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => pondStore.removeKoi()}
+          <AsciiIconButton
+            ariaLabel="Remove koi"
+            icon={<Minus className="w-3 h-3" />}
             disabled={koiCount <= 1}
-            aria-label="Remove koi"
-            className="p-1.5 rounded border border-[var(--border)] hover:border-[var(--emerald)] disabled:opacity-35 transition-colors"
-          >
-            <Minus className="w-3.5 h-3.5" />
-          </button>
-          <span className="w-6 text-center text-sm font-semibold">
+            onClick={() => pondStore.removeKoi()}
+          />
+          <span className="w-6 text-center text-sm font-semibold text-white">
             {koiCount}
           </span>
-          <button
-            type="button"
-            onClick={() => pondStore.addKoi()}
+          <AsciiIconButton
+            ariaLabel="Add koi"
+            icon={<Plus className="w-3 h-3" />}
             disabled={koiCount >= 12}
-            aria-label="Add koi"
-            className="p-1.5 rounded border border-[var(--border)] hover:border-[var(--emerald)] disabled:opacity-35 transition-colors"
-          >
-            <Plus className="w-3.5 h-3.5" />
-          </button>
+            onClick={() => pondStore.addKoi()}
+          />
         </div>
       </div>
 
       {/* Pattern */}
       <div className="space-y-1.5">
-        <span className="block text-[var(--text-secondary)]">Pattern</span>
+        <span className="block text-white/70">Pattern</span>
         <div className="flex flex-wrap gap-1.5">
           {PATTERN_OPTIONS.map((opt) => {
             const active = customization.patternChoice === opt.id;
             return (
-              <button
+              <AsciiIconButton
                 key={opt.id}
-                type="button"
+                ariaLabel={`Pattern ${opt.label}`}
+                label={opt.label}
+                active={active}
+                dimmed={!active}
                 onClick={() =>
                   pondStore.setCustomization({ patternChoice: opt.id })
                 }
-                className={`px-2.5 py-1 rounded border text-[11px] transition-colors ${
-                  active
-                    ? "border-[var(--emerald)] bg-[var(--emerald-dim)] text-[var(--emerald)]"
-                    : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                {opt.label}
-              </button>
+              />
             );
           })}
         </div>
@@ -108,24 +96,19 @@ export function PondCustomizerDrawer({
 
       {/* Swim Speed */}
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-[var(--text-secondary)]">
-          <span>Swim Speed</span>
+        <div className="flex items-center justify-between">
+          <span className="text-white/70">Swim Speed</span>
           <div className="flex items-center gap-2">
-            <span className="text-[var(--emerald)]">
+            <span className="text-white/95">
               {customization.speedScale.toFixed(2)}x
             </span>
-            <button
-              type="button"
+            <AsciiIconButton
+              ariaLabel="Mix swim speeds"
+              label="Mix"
+              active={customization.speedMix}
+              dimmed={!customization.speedMix}
               onClick={() => pondStore.toggleSpeedMix()}
-              aria-pressed={customization.speedMix}
-              className={`px-2 py-0.5 rounded border text-[11px] transition-colors ${
-                customization.speedMix
-                  ? "border-[var(--emerald)] bg-[var(--emerald-dim)] text-[var(--emerald)]"
-                  : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              Mix
-            </button>
+            />
           </div>
         </div>
         <input
@@ -138,30 +121,25 @@ export function PondCustomizerDrawer({
           onChange={(e) =>
             pondStore.setCustomization({ speedScale: parseFloat(e.target.value) })
           }
-          className="w-full accent-[var(--emerald)] cursor-pointer"
+          className="w-full accent-white cursor-pointer"
         />
       </div>
 
       {/* Koi Size */}
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-[var(--text-secondary)]">
-          <span>Koi Size</span>
+        <div className="flex items-center justify-between">
+          <span className="text-white/70">Koi Size</span>
           <div className="flex items-center gap-2">
-            <span className="text-[var(--emerald)]">
+            <span className="text-white/95">
               {customization.sizeScale.toFixed(2)}x
             </span>
-            <button
-              type="button"
+            <AsciiIconButton
+              ariaLabel="Mix koi sizes"
+              label="Mix"
+              active={customization.sizeMix}
+              dimmed={!customization.sizeMix}
               onClick={() => pondStore.toggleSizeMix()}
-              aria-pressed={customization.sizeMix}
-              className={`px-2 py-0.5 rounded border text-[11px] transition-colors ${
-                customization.sizeMix
-                  ? "border-[var(--emerald)] bg-[var(--emerald-dim)] text-[var(--emerald)]"
-                  : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              Mix
-            </button>
+            />
           </div>
         </div>
         <input
@@ -174,68 +152,61 @@ export function PondCustomizerDrawer({
           onChange={(e) =>
             pondStore.setCustomization({ sizeScale: parseFloat(e.target.value) })
           }
-          className="w-full accent-[var(--emerald)] cursor-pointer"
+          className="w-full accent-white cursor-pointer"
         />
       </div>
 
       {/* Turn Style */}
       <div className="space-y-1.5">
-        <span className="block text-[var(--text-secondary)]">Turn Style</span>
+        <span className="block text-white/70">Turn Style</span>
         <div className="flex flex-wrap gap-1.5">
           {TURN_OPTIONS.map((opt) => {
             const active = customization.turnChoice === opt.id;
             return (
-              <button
+              <AsciiIconButton
                 key={opt.id}
-                type="button"
+                ariaLabel={`Turn style ${opt.label}`}
+                label={opt.label}
+                active={active}
+                dimmed={!active}
                 onClick={() =>
                   pondStore.setCustomization({ turnChoice: opt.id })
                 }
-                className={`px-2.5 py-1 rounded border text-[11px] transition-colors ${
-                  active
-                    ? "border-[var(--emerald)] bg-[var(--emerald-dim)] text-[var(--emerald)]"
-                    : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                {opt.label}
-              </button>
+              />
             );
           })}
         </div>
       </div>
 
       {/* Environment & Playback Actions */}
-      <div className="pt-2 border-t border-[var(--border)] flex flex-wrap gap-2">
-        <button
-          type="button"
+      <div className="pt-2.5 border-t border-white/12 flex items-center justify-between gap-2">
+        <AsciiIconButton
+          ariaLabel="Randomize pond foliage and lily pads"
+          icon={<Shuffle className="w-3.5 h-3.5" />}
+          label="Randomize"
           onClick={() => pondStore.randomizeEnvironment()}
-          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded border border-[var(--emerald-border)] bg-[var(--emerald-dim)] text-[var(--emerald)] hover:border-[var(--emerald)] transition-colors"
-        >
-          <Shuffle className="w-3.5 h-3.5" />
-          <span>Randomize Pond</span>
-        </button>
+        />
 
-        <button
-          type="button"
-          onClick={() => pondStore.togglePause()}
-          aria-label={paused ? "Resume pond" : "Pause pond"}
-          className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
-        >
-          {paused ? (
-            <Play className="w-3.5 h-3.5" />
-          ) : (
-            <Pause className="w-3.5 h-3.5" />
-          )}
-        </button>
+        <div className="flex items-center gap-1.5">
+          <AsciiIconButton
+            ariaLabel={paused ? "Resume pond" : "Pause pond"}
+            icon={
+              paused ? (
+                <Play className="w-3.5 h-3.5" />
+              ) : (
+                <Pause className="w-3.5 h-3.5" />
+              )
+            }
+            active={paused}
+            onClick={() => pondStore.togglePause()}
+          />
 
-        <button
-          type="button"
-          onClick={() => pondStore.resetCustomization()}
-          aria-label="Reset pond settings"
-          className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-        </button>
+          <AsciiIconButton
+            ariaLabel="Reset pond settings"
+            icon={<RotateCcw className="w-3.5 h-3.5" />}
+            onClick={() => pondStore.resetCustomization()}
+          />
+        </div>
       </div>
     </aside>
   );

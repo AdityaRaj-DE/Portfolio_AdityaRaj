@@ -13,13 +13,19 @@ const BRACKET_FRAMES: ReadonlyArray<readonly [string, string]> = [
 
 export function AsciiIconButton({
   icon,
+  label,
   ariaLabel,
   active = false,
+  dimmed = false,
+  disabled = false,
   onClick,
 }: {
-  icon: ReactNode;
+  icon?: ReactNode;
+  label?: ReactNode;
   ariaLabel: string;
   active?: boolean;
+  dimmed?: boolean;
+  disabled?: boolean;
   onClick: () => void;
 }) {
   const reducedMotion = usePrefersReducedMotion();
@@ -56,20 +62,30 @@ export function AsciiIconButton({
     <button
       type="button"
       aria-label={ariaLabel}
-      onMouseEnter={triggerGlitch}
+      aria-pressed={active || undefined}
+      disabled={disabled}
+      onMouseEnter={() => !disabled && triggerGlitch()}
       onClick={() => {
+        if (disabled) return;
         triggerGlitch();
         onClick();
       }}
-      className={`inline-flex items-center gap-1.5 px-1.5 py-1 font-mono text-sm text-[#f0f7f5] hover:text-white transition-opacity drop-shadow-[0_2px_8px_rgba(1,9,11,0.9)] ${
-        active ? "opacity-100" : "opacity-85 hover:opacity-100"
+      className={`inline-flex items-center gap-1 px-1 py-0.5 font-mono text-xs text-[#f0f7f5] hover:text-white transition-opacity drop-shadow-[0_2px_8px_rgba(1,9,11,0.9)] disabled:opacity-30 disabled:pointer-events-none ${
+        active
+          ? "opacity-100 font-semibold"
+          : dimmed
+            ? "opacity-50 hover:opacity-95"
+            : "opacity-85 hover:opacity-100"
       } ${glitching ? "ascii-btn-glitch" : ""}`}
     >
-      <span aria-hidden="true" className="opacity-70">
+      <span aria-hidden="true" className={active ? "opacity-95" : "opacity-60"}>
         {leftB}
       </span>
-      <span className="inline-flex items-center justify-center">{icon}</span>
-      <span aria-hidden="true" className="opacity-70">
+      {icon && (
+        <span className="inline-flex items-center justify-center">{icon}</span>
+      )}
+      {label && <span>{label}</span>}
+      <span aria-hidden="true" className={active ? "opacity-95" : "opacity-60"}>
         {rightB}
       </span>
     </button>
