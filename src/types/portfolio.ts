@@ -1,11 +1,10 @@
 export type SectionId = "intro" | "work" | "projects" | "contact";
 
-export type ScrollStageId = "hello" | "intro" | "skills" | "projects" | "contact";
+export type ScrollStageId = "hello" | "intro" | "projects" | "contact";
 
 export type AsciiHeadingKey =
   | "hello"
   | "intro"
-  | "skills"
   | "projects"
   | "dotup"
   | "banking"
@@ -55,7 +54,6 @@ export interface PortfolioProfile {
 export interface ScrollStageCopy {
   labels: Record<ScrollStageId, string>;
   helloHint: string;
-  skillsSub: string;
   projectsSub: string;
   emailLabel: string;
   copiedLabel: string;
@@ -102,6 +100,8 @@ export interface ProjectItem {
   stack: string[];
   repoUrl: string;
   liveUrl?: string;
+  videoUrl?: string;
+  posterUrl?: string;
   caseStudy: ProjectCaseStudy;
 }
 

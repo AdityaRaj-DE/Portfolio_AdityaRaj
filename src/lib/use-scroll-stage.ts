@@ -6,16 +6,14 @@ import type { PondMood } from "@/types/pond";
 import { pondStore } from "@/components/pond/pondStore";
 
 function stageForProgress(p: number): ScrollStageId {
-  if (p < 0.16) return "hello";
-  if (p < 0.36) return "intro";
-  if (p < 0.60) return "skills";
-  if (p < 0.84) return "projects";
+  if (p < 0.22) return "hello";
+  if (p < 0.50) return "intro";
+  if (p < 0.78) return "projects";
   return "contact";
 }
 
 function moodForStage(stage: ScrollStageId): PondMood {
   if (stage === "hello" || stage === "intro") return "intro";
-  if (stage === "skills") return "work";
   if (stage === "projects") return "projects";
   return "contact";
 }

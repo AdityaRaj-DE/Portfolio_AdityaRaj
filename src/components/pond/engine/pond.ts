@@ -14,7 +14,7 @@ import type {
   WaterSpeck,
 } from "@/types/pond";
 import type { SimulationId } from "@/types/portfolio";
-import { DOMAINS, PROJECTS, STACK_NODES } from "@/content/portfolio";
+import { DOMAINS, PROJECTS } from "@/content/portfolio";
 import { POND_CONFIG } from "../pondConfig";
 import { createPondObstacles, resizePondObstacles } from "./foliage";
 import {
@@ -34,7 +34,6 @@ export interface PondWorld {
   pellets: FoodPellet[];
   ripples: Ripple[];
   pads: LilyPad[];
-  skillPads: LilyPad[];
   projectPads: LilyPad[];
   obstacles: PondObstacle[];
   patches: LightPatch[];
@@ -46,7 +45,6 @@ export interface PondWorld {
   calmness: number;
   moodBrightness: number;
   decorativePadPresence: number;
-  skillPadPresence: number;
   projectPadPresence: number;
   lastPadMood: PondStateSnapshot["mood"];
   cameraX: number;
@@ -119,13 +117,6 @@ export function createPondWorld(width: number, height: number): PondWorld {
   }));
 
   const obstacles = createPondObstacles(width, height);
-  const skillPads = createLabeledPads(
-    STACK_NODES.map((s) => ({ id: s.id, label: s.label })),
-    width,
-    height,
-    obstacles,
-    "skill"
-  );
   const projectPads = createLabeledPads(
     PROJECTS.map((p) => ({ id: p.id, label: p.name, projectId: p.id })),
     width,
@@ -142,7 +133,6 @@ export function createPondWorld(width: number, height: number): PondWorld {
     pellets,
     ripples,
     pads: createLilyPads(width, height, obstacles),
-    skillPads,
     projectPads,
     obstacles,
     patches,
@@ -154,7 +144,6 @@ export function createPondWorld(width: number, height: number): PondWorld {
     calmness: 0.12,
     moodBrightness: 1,
     decorativePadPresence: 1,
-    skillPadPresence: 0,
     projectPadPresence: 0,
     lastPadMood: "intro",
     cameraX: width * 0.5,
@@ -213,23 +202,6 @@ export function resizePondWorld(
   }
 
   world.obstacles = resizePondObstacles(world.obstacles, width, height);
-
-  const skillExcl = getCenterTextExclusion(width, height, "skill");
-  for (const pad of world.skillPads) {
-    const safe = resolvePadBounds(
-      pad.x * sx,
-      pad.y * sy,
-      pad.radius,
-      world.obstacles,
-      world.skillPads,
-      pad.id,
-      width,
-      height,
-      skillExcl
-    );
-    pad.x = safe.x;
-    pad.y = safe.y;
-  }
 
   const projExcl = getCenterTextExclusion(width, height, "project");
   for (const pad of world.projectPads) {
@@ -548,19 +520,6 @@ export function stepPondWorld(
         );
       }
     }
-    if (world.lastPadMood === "work" || snapshot.mood === "work") {
-      const rising = snapshot.mood === "work";
-      for (const pad of world.skillPads) {
-        spawnRipple(
-          world,
-          pad.x,
-          pad.y,
-          rising ? 1.32 : 1.05,
-          rising ? "emerald" : "water",
-          rising ? "ring" : "sink"
-        );
-      }
-    }
     if (world.lastPadMood === "projects" || snapshot.mood === "projects") {
       const rising = snapshot.mood === "projects";
       for (const pad of world.projectPads) {
@@ -577,17 +536,11 @@ export function stepPondWorld(
     world.lastPadMood = snapshot.mood;
   }
 
-  // Dip decorative lily pads down when Skills or Projects labeled pads rise
-  const targetPadPresence =
-    snapshot.mood === "work" || snapshot.mood === "projects" ? 0 : 1;
+  // Dip decorative lily pads down when Projects labeled pads rise
+  const targetPadPresence = snapshot.mood === "projects" ? 0 : 1;
   world.decorativePadPresence = lerp(
     world.decorativePadPresence,
     targetPadPresence,
-    Math.min(1, dt * 4.2)
-  );
-  world.skillPadPresence = lerp(
-    world.skillPadPresence,
-    snapshot.mood === "work" ? 1 : 0,
     Math.min(1, dt * 4.2)
   );
   world.projectPadPresence = lerp(
@@ -595,12 +548,6 @@ export function stepPondWorld(
     snapshot.mood === "projects" ? 1 : 0,
     Math.min(1, dt * 4.2)
   );
-
-  for (const pad of world.skillPads) {
-    pad.highlighted = pad.skillId === snapshot.activeSkill;
-    pad.rotation += (pad.rotSpeed ?? 0.025) * dt;
-    pad.driftPhase += dt * 0.42;
-  }
 
   const projExcl = getCenterTextExclusion(world.width, world.height, "project");
   const openPadRef =

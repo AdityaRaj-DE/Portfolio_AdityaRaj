@@ -187,7 +187,6 @@ export interface PondCurrent {
 export interface PondStateSnapshot {
   mood: PondMood;
   activeDomain: DomainId;
-  activeSkill: string;
   activeProject: SimulationId;
   openProject: SimulationId | null;
   calmnessBoost: number;

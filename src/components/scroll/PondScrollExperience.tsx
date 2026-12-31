@@ -1,12 +1,12 @@
 "use client";
 
 import { useState, useSyncExternalStore, type MouseEvent } from "react";
+import Image from "next/image";
 import { Check, Copy, ExternalLink, GitBranch, X } from "lucide-react";
 import {
   PORTFOLIO_PROFILE,
   PROJECTS,
   SCROLL_COPY,
-  STACK_NODES,
 } from "@/content/portfolio";
 import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 import { useScrollStage } from "@/lib/use-scroll-stage";
@@ -14,8 +14,6 @@ import { useAsciiScramble } from "@/lib/use-ascii-scramble";
 import { pondStore } from "@/components/pond/pondStore";
 import { AsciiWordArt } from "@/components/scroll/AsciiWordArt";
 import type { AsciiHeadingKey } from "@/types/portfolio";
-
-const SKILL_PAD_ITEMS = STACK_NODES.slice(0, 12);
 
 export function PondScrollExperience() {
   const reducedMotion = usePrefersReducedMotion();
@@ -37,7 +35,6 @@ export function PondScrollExperience() {
       ? PROJECTS.find((p) => p.id === pondSnapshot.openProject) ?? null
       : null;
 
-  // Middle heading ALWAYS stays constant per section ("Things I've built" on Projects)
   const headingKey: AsciiHeadingKey = stage;
 
   const targetTitle =
@@ -45,22 +42,18 @@ export function PondScrollExperience() {
       ? "Hello."
       : stage === "intro"
         ? PORTFOLIO_PROFILE.headline
-        : stage === "skills"
-          ? "What I work with"
-          : stage === "projects"
-            ? "Things I've built"
-            : PORTFOLIO_PROFILE.closingLine;
+        : stage === "projects"
+          ? "Things I've built"
+          : PORTFOLIO_PROFILE.closingLine;
 
   const targetSubtitle =
     stage === "hello"
       ? SCROLL_COPY.helloHint
       : stage === "intro"
         ? PORTFOLIO_PROFILE.subheadline
-        : stage === "skills"
-          ? SCROLL_COPY.skillsSub
-          : stage === "projects"
-            ? SCROLL_COPY.projectsSub
-            : PORTFOLIO_PROFILE.closingSubline;
+        : stage === "projects"
+          ? SCROLL_COPY.projectsSub
+          : PORTFOLIO_PROFILE.closingSubline;
 
   const scrambledLabel = useAsciiScramble(
     SCROLL_COPY.labels[stage],
@@ -92,28 +85,13 @@ export function PondScrollExperience() {
     }
   };
 
-  const showSkillPads = stage === "skills";
   const showProjectPads = stage === "projects";
 
   return (
     <div className="relative">
       {/* Fixed viewport stage: text transforms in place without scrolling off-screen */}
       <div className="fixed inset-0 z-10 pointer-events-none flex items-center justify-center px-5">
-        {/* Screen-reader & keyboard accessible pad controls synced with PondCanvas */}
-        {showSkillPads && (
-          <div className="sr-only">
-            {SKILL_PAD_ITEMS.map((skill) => (
-              <button
-                key={skill.id}
-                type="button"
-                onClick={() => pondStore.setActiveSkill(skill.id)}
-              >
-                {skill.label}
-              </button>
-            ))}
-          </div>
-        )}
-
+        {/* Screen-reader & keyboard accessible project pad controls synced with PondCanvas */}
         {showProjectPads && (
           <div className="sr-only">
             {PROJECTS.map((project) => (
@@ -199,27 +177,52 @@ export function PondScrollExperience() {
           )}
         </section>
 
-        {/* Zoomed Project Lily Pad Detail Overlay (centered directly on the zoomed pad) */}
+        {/* Zoomed Project Lily Pad Detail View with loop video */}
         {openProjectItem && (
           <div
             role="dialog"
             aria-label={openProjectItem.name}
             data-pond-panel
-            className="relative z-30 max-w-xs sm:max-w-sm w-full px-5 py-4 text-center pointer-events-auto transition-all duration-500"
+            className="relative z-30 max-w-xs sm:max-w-md w-full px-4 py-3 text-center pointer-events-auto transition-all duration-500"
           >
+            {openProjectItem.videoUrl && (
+              <div className="mb-3 overflow-hidden rounded-xl border border-[var(--emerald-border)] shadow-[0_12px_32px_rgba(1,9,11,0.75)] bg-[#041214]">
+                {reducedMotion && openProjectItem.posterUrl ? (
+                  <Image
+                    src={openProjectItem.posterUrl}
+                    alt={`${openProjectItem.name} preview`}
+                    width={640}
+                    height={360}
+                    className="w-full aspect-video object-cover"
+                  />
+                ) : (
+                  <video
+                    key={openProjectItem.id}
+                    src={openProjectItem.videoUrl}
+                    poster={openProjectItem.posterUrl}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    className="w-full aspect-video object-cover"
+                  />
+                )}
+              </div>
+            )}
+
             <h2 className="font-mono text-xl sm:text-2xl font-semibold text-[#f4fcf8] drop-shadow-[0_2px_10px_rgba(1,9,11,0.95)]">
               {openProjectItem.name}
             </h2>
 
-            <p className="mt-2 font-mono text-xs sm:text-sm leading-relaxed text-[#e2f2ec] drop-shadow-[0_2px_8px_rgba(1,9,11,0.95)]">
+            <p className="mt-1.5 font-mono text-xs sm:text-sm leading-relaxed text-[#e2f2ec] drop-shadow-[0_2px_8px_rgba(1,9,11,0.95)]">
               {openProjectItem.summary}
             </p>
 
-            <p className="mt-2.5 font-mono text-[11px] sm:text-xs text-[#b8ded1] drop-shadow-[0_1px_6px_rgba(1,9,11,0.95)]">
+            <p className="mt-2 font-mono text-[11px] sm:text-xs text-[#b8ded1] drop-shadow-[0_1px_6px_rgba(1,9,11,0.95)]">
               {openProjectItem.stack.join(" · ")}
             </p>
 
-            <div className="mt-4 flex items-center justify-center gap-4">
+            <div className="mt-3 flex items-center justify-center gap-4">
               <a
                 href={openProjectItem.repoUrl}
                 target="_blank"
@@ -263,8 +266,8 @@ export function PondScrollExperience() {
         </footer>
       </div>
 
-      {/* Smooth vertical scroll track driving the 5 in-place ASCII stages */}
-      <div aria-hidden="true" className="h-[500vh] w-full pointer-events-none" />
+      {/* Smooth vertical scroll track driving the 4 in-place ASCII stages */}
+      <div aria-hidden="true" className="h-[400vh] w-full pointer-events-none" />
     </div>
   );
 }

@@ -32,14 +32,12 @@ export const PORTFOLIO_PROFILE: PortfolioProfile = {
 
 export const SCROLL_COPY: ScrollStageCopy = {
   labels: {
-    hello: "POND · 00/04",
+    hello: "POND · 00/03",
     intro: "SOFTWARE DEVELOPER",
-    skills: "POND · 02/04",
-    projects: "POND · 03/04",
-    contact: "POND · 04/04",
+    projects: "POND · 02/03",
+    contact: "POND · 03/03",
   },
   helloHint: "scroll",
-  skillsSub: "Tools I've shipped real systems with.",
   projectsSub: "Four systems, each built around one hard problem.",
   emailLabel: "Email",
   copiedLabel: "Copied",
@@ -49,7 +47,6 @@ export const SCROLL_COPY: ScrollStageCopy = {
 
 export const NAV_ITEMS = [
   { id: "intro", label: "Intro", href: "#intro" },
-  { id: "work", label: "Skills", href: "#work" },
   { id: "projects", label: "Projects", href: "#projects" },
   { id: "contact", label: "Contact", href: "#contact" },
 ] as const;
@@ -170,6 +167,8 @@ export const PROJECTS: ProjectItem[] = [
     stack: ["TypeScript", "Linux", "Shell"],
     repoUrl: "https://github.com/AdityaRaj-DE/DotUp",
     liveUrl: "https://dot-up-pied.vercel.app",
+    videoUrl: "/videos/dotup-loop.mp4",
+    posterUrl: "/videos/dotup-loop-poster.jpg",
     caseStudy: {
       problem:
         "Fresh Linux setups rely on fragile one-off shell scripts that fail mid-run and cannot safely re-run.",
@@ -188,6 +187,8 @@ export const PROJECTS: ProjectItem[] = [
       "Money transfers that stay correct under concurrency — ACID, row-level locking.",
     stack: ["React", "Node.js", "MySQL", "Docker"],
     repoUrl: "https://github.com/AdityaRaj-DE/Banking-System",
+    videoUrl: "/videos/banking-system-loop.mp4",
+    posterUrl: "/videos/banking-system-loop-poster.jpg",
     caseStudy: {
       problem:
         "Concurrent balance updates risk race conditions and inconsistent ledger state.",
@@ -206,6 +207,8 @@ export const PROJECTS: ProjectItem[] = [
       "Ride-hailing split into 10 services, coordinated in real time.",
     stack: ["Node.js", "MongoDB", "Socket.io", "Docker"],
     repoUrl: "https://github.com/AdityaRaj-DE/Ride-Hive",
+    videoUrl: "/videos/ride-hive-loop.mp4",
+    posterUrl: "/videos/ride-hive-loop-poster.jpg",
     caseStudy: {
       problem:
         "Coupling rider matching, pooling, payments, and live status in one monolith.",
@@ -224,6 +227,8 @@ export const PROJECTS: ProjectItem[] = [
       "Inventory with role-based access; the AI narrates, it never invents the numbers.",
     stack: ["Next.js", "PostgreSQL", "Prisma"],
     repoUrl: "https://github.com/AdityaRaj-DE/Smart-Inventory-Management-System",
+    videoUrl: "/videos/smart-inventory-loop.mp4",
+    posterUrl: "/videos/smart-inventory-loop-poster.jpg",
     caseStudy: {
       problem:
         "LLMs hallucinate stock math, and flat permissions risk unintended writes.",

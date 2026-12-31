@@ -503,11 +503,10 @@ export function renderPond(
     drawAsciiKoi(ctx, koi, snapshot, headingBox);
   }
 
-  // High-detail ASCII lily pads float above koi (dipping during Skills/Projects)
+  // High-detail ASCII lily pads float above koi (dipping during Projects)
   const hideProjectLabel =
     world.cameraZoom > 1.15 ? snapshot.openProject : null;
   drawLilyPads(ctx, world.pads, nowSec, world.decorativePadPresence);
-  drawLilyPads(ctx, world.skillPads, nowSec, world.skillPadPresence);
   drawLilyPads(
     ctx,
     world.projectPads,

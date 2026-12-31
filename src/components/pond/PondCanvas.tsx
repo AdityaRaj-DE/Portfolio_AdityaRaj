@@ -173,12 +173,7 @@ export function PondCanvas() {
       const w = worldRef.current;
       if (w) {
         const pt = screenToWorld(w, e.clientX, e.clientY);
-        const pads =
-          w.skillPadPresence > 0.45
-            ? w.skillPads
-            : w.projectPadPresence > 0.45
-              ? w.projectPads
-              : null;
+        const pads = w.projectPadPresence > 0.45 ? w.projectPads : null;
         const hoveringPad =
           pads?.some(
             (p) => Math.hypot(pt.x - p.x, pt.y - p.y) <= p.radius + 8
@@ -211,24 +206,15 @@ export function PondCanvas() {
       const snap = pondStore.getSnapshot();
 
       const activePads: LilyPad[] | null =
-        world.skillPadPresence > 0.45
-          ? world.skillPads
-          : world.projectPadPresence > 0.45
-            ? world.projectPads
-            : null;
+        world.projectPadPresence > 0.45 ? world.projectPads : null;
       if (activePads) {
         const hitPad = activePads.find(
           (p) => Math.hypot(pt.x - p.x, pt.y - p.y) <= p.radius + 8
         );
-        if (hitPad) {
-          if (hitPad.skillId) {
-            pondStore.setActiveSkill(hitPad.skillId);
-            pondStore.ripple(hitPad.x, hitPad.y, 0.9, "emerald");
-          } else if (hitPad.projectId) {
-            pondStore.setOpenProject(hitPad.projectId);
-            pondStore.ripple(hitPad.x, hitPad.y, 1.35, "emerald");
-            pondStore.attractTo(hitPad.x, hitPad.y, hitPad.projectId);
-          }
+        if (hitPad && hitPad.projectId) {
+          pondStore.setOpenProject(hitPad.projectId);
+          pondStore.ripple(hitPad.x, hitPad.y, 1.35, "emerald");
+          pondStore.attractTo(hitPad.x, hitPad.y, hitPad.projectId);
           return;
         }
       }
