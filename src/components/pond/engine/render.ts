@@ -116,17 +116,17 @@ function dimAt(box: RectBox | null, x: number, y: number): number {
   const dx = Math.max(box.left - x, 0, x - box.right);
   const dy = Math.max(box.top - y, 0, y - box.bottom);
   const d = Math.hypot(dx, dy);
-  const pad = 36;
+  const pad = 14;
   if (d >= pad) return 1;
   const t = d / pad;
   const s = t * t * (3 - 2 * t);
-  return 0.14 + 0.86 * s;
+  return 0.55 + 0.45 * s;
 }
 
 function koiNearHeadingBox(koi: KoiEntity, box: RectBox | null): RectBox | null {
   if (!box) return null;
   const mid = koi.renderSegments[Math.floor(koi.renderSegments.length * 0.45)];
-  const reach = koi.length * 0.78 + 48;
+  const reach = koi.length * 0.78 + 20;
   if (
     mid.x + reach < box.left ||
     mid.x - reach > box.right ||
@@ -537,7 +537,7 @@ export function renderPond(
     ctx.restore();
   }
 
-  // All koi swim UNDER lily pads (deepest-first), dimming softly beneath headings
+  // All koi swim UNDER lily pads (deepest-first), gently softening behind headings
   const headingBox = pondStore.getHeadingBox();
   const sortedKoi = [...world.kois].sort((a, b) => b.depth - a.depth);
   for (const koi of sortedKoi) {
