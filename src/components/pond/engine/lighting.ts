@@ -128,12 +128,10 @@ function resolveHour(choice: TimeOfDayChoice): number {
 
 export function computePondLighting(
   choice: TimeOfDayChoice,
-  displayMode: boolean
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  _displayMode = false
 ): PondLightingState {
-  // Keep portfolio mode in balanced sunlit pond unless user switches to Display Mode or overrides
-  const effectiveChoice: TimeOfDayChoice =
-    !displayMode && choice === "auto" ? "day" : choice;
-  const hour = resolveHour(effectiveChoice);
+  const hour = resolveHour(choice);
 
   let s0 = PHASE_STOPS[0];
   let s1 = PHASE_STOPS[1];
@@ -158,16 +156,25 @@ export function computePondLighting(
 
   const moonStrength = lerp(s0.moon, s1.moon, t);
 
-  // Sun/moon stays cleanly on one side (right-upper pond) and shifts gently across its arc
+  // Sun arcs east -> zenith -> west (6:00..18:00); moon arcs across the night pond (18:00..6:00)
   const dayArc = clamp((hour - 6) / 12, 0, 1);
-  const celestialNx = moonStrength > 0.5 ? 0.8 : lerp(0.84, 0.72, dayArc);
+  const nightHour = hour >= 18 ? hour - 18 : hour + 6;
+  const nightArc = clamp(nightHour / 12, 0, 1);
+
+  const celestialNx =
+    moonStrength > 0.5
+      ? lerp(0.82, 0.24, nightArc)
+      : lerp(0.84, 0.22, dayArc);
   const celestialNy =
-    moonStrength > 0.5 ? 0.22 : 0.26 - Math.sin(dayArc * Math.PI) * 0.1;
+    moonStrength > 0.5
+      ? 0.28 - Math.sin(nightArc * Math.PI) * 0.12
+      : 0.32 - Math.sin(dayArc * Math.PI) * 0.18;
 
   // Shadows point away from the celestial light source and lengthen near dawn/dusk
-  const stretch = moonStrength > 0.5 ? 0.95 : 1.25 - Math.sin(dayArc * Math.PI) * 0.45;
-  const shadowDx = (0.5 - celestialNx) * 2.4 * stretch;
-  const shadowDy = (0.65 - celestialNy) * 1.6 * stretch;
+  const arcSin = Math.sin((moonStrength > 0.5 ? nightArc : dayArc) * Math.PI);
+  const stretch = moonStrength > 0.5 ? 1.05 - arcSin * 0.25 : 1.35 - arcSin * 0.55;
+  const shadowDx = (0.5 - celestialNx) * 2.2 * stretch;
+  const shadowDy = (0.58 - celestialNy) * 1.6 * stretch;
   const shadowAlpha = lerp(0.46, 0.34, moonStrength);
 
   const tintRgb: [number, number, number] = [
