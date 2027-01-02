@@ -12,6 +12,7 @@ import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 import { useScrollStage } from "@/lib/use-scroll-stage";
 import { useAsciiScramble } from "@/lib/use-ascii-scramble";
 import { pondStore } from "@/components/pond/pondStore";
+import { AsciiIconButton } from "@/components/scroll/AsciiIconButton";
 import { AsciiWordArt } from "@/components/scroll/AsciiWordArt";
 import type { AsciiHeadingKey } from "@/types/portfolio";
 
@@ -62,14 +63,16 @@ export function PondScrollExperience() {
     380
   );
 
-  const handleCopyEmail = async (e: MouseEvent<HTMLButtonElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    pondStore.ripple(
-      rect.left + rect.width * 0.5,
-      rect.top + rect.height * 0.5,
-      1.0,
-      "emerald"
-    );
+  const handleCopyEmail = async (e?: MouseEvent<HTMLButtonElement>) => {
+    const cx = e
+      ? e.currentTarget.getBoundingClientRect().left +
+        e.currentTarget.getBoundingClientRect().width * 0.5
+      : window.innerWidth * 0.5;
+    const cy = e
+      ? e.currentTarget.getBoundingClientRect().top +
+        e.currentTarget.getBoundingClientRect().height * 0.5
+      : window.innerHeight * 0.55;
+    pondStore.ripple(cx, cy, 1.0, "emerald");
     try {
       await navigator.clipboard.writeText(PORTFOLIO_PROFILE.email);
       setCopied(true);
@@ -126,39 +129,33 @@ export function PondScrollExperience() {
           )}
 
           {stage === "contact" && (
-            <div className="mt-5 flex flex-col items-center gap-3 pointer-events-auto">
-              <button
-                type="button"
-                onClick={handleCopyEmail}
-                aria-label="Copy email address"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[var(--emerald-border)] bg-[var(--panel-bg)] font-mono text-sm sm:text-base text-[var(--text-primary)] hover:border-[var(--emerald)] transition-colors"
-              >
-                {copied ? (
-                  <>
-                    <Check className="w-4 h-4 text-[var(--emerald)]" />
-                    <span>{SCROLL_COPY.copiedLabel}</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-4 h-4 text-[var(--emerald)]" />
-                    <span>{SCROLL_COPY.emailLabel}</span>
-                  </>
-                )}
-              </button>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-4 pointer-events-auto">
+              <AsciiIconButton
+                ariaLabel="Copy email address"
+                active={copied}
+                icon={
+                  copied ? (
+                    <Check className="w-3.5 h-3.5" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )
+                }
+                label={copied ? SCROLL_COPY.copiedLabel : SCROLL_COPY.emailLabel}
+                className="text-sm sm:text-base"
+                onClick={() => handleCopyEmail()}
+              />
 
-              <div className="flex items-center gap-5 font-mono text-sm text-[var(--text-secondary)]">
-                {PORTFOLIO_PROFILE.socials.map((s) => (
-                  <a
-                    key={s.label}
-                    href={s.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hover:text-[var(--emerald)] transition-colors"
-                  >
-                    {s.label}
-                  </a>
-                ))}
-              </div>
+              {PORTFOLIO_PROFILE.socials.map((s) => (
+                <AsciiIconButton
+                  key={s.label}
+                  href={s.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  ariaLabel={s.label}
+                  label={s.label}
+                  className="text-sm sm:text-base"
+                />
+              ))}
             </div>
           )}
         </section>
@@ -208,40 +205,36 @@ export function PondScrollExperience() {
               {openProjectItem.stack.join(" · ")}
             </p>
 
-            <div className="mt-3 flex items-center justify-center gap-4">
-              <a
+            <div className="mt-3 flex items-center justify-center gap-3">
+              <AsciiIconButton
                 href={openProjectItem.repoUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={`Open ${openProjectItem.name} on GitHub`}
-                className="inline-flex items-center gap-1.5 font-mono text-xs sm:text-sm text-[#a7f3d0] hover:underline drop-shadow-[0_1px_6px_rgba(1,9,11,0.95)]"
-              >
-                <GitBranch className="w-3.5 h-3.5" />
-                {SCROLL_COPY.repoLabel}
-              </a>
+                ariaLabel={`Open ${openProjectItem.name} on GitHub`}
+                icon={<GitBranch className="w-3.5 h-3.5" />}
+                label={SCROLL_COPY.repoLabel}
+                className="sm:text-sm"
+              />
 
               {openProjectItem.liveUrl && (
-                <a
+                <AsciiIconButton
                   href={openProjectItem.liveUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={`Open ${openProjectItem.name} live`}
-                  className="inline-flex items-center gap-1.5 font-mono text-xs sm:text-sm text-[#fed7aa] hover:underline drop-shadow-[0_1px_6px_rgba(1,9,11,0.95)]"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  {SCROLL_COPY.liveLabel}
-                </a>
+                  ariaLabel={`Open ${openProjectItem.name} live`}
+                  icon={<ExternalLink className="w-3.5 h-3.5" />}
+                  label={SCROLL_COPY.liveLabel}
+                  className="sm:text-sm"
+                />
               )}
 
-              <button
-                type="button"
+              <AsciiIconButton
+                ariaLabel="Close project"
+                icon={<X className="w-3.5 h-3.5" />}
+                label="Close"
+                className="sm:text-sm"
                 onClick={() => pondStore.setOpenProject(null)}
-                aria-label="Close project"
-                className="inline-flex items-center gap-1 font-mono text-xs sm:text-sm text-[#cbd5e1] hover:text-white drop-shadow-[0_1px_6px_rgba(1,9,11,0.95)]"
-              >
-                <X className="w-3.5 h-3.5" />
-                Close
-              </button>
+              />
             </div>
           </div>
         )}

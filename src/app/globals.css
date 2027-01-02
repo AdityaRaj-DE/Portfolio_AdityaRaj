@@ -36,6 +36,13 @@ html {
   background-color: var(--bg);
   color: var(--text-primary);
   color-scheme: dark;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -48,6 +55,8 @@ body {
   background-color: transparent;
   color: var(--text-primary);
   overflow-x: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 .pond-panel {
