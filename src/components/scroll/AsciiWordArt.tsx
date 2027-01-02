@@ -58,6 +58,48 @@ export function AsciiWordArt({
     const koiTintOut: [number, number, number, number] = [0, 0, 0, 0];
 
     let cachedBox = canvas.getBoundingClientRect();
+    let innerStrip: HTMLCanvasElement | null = null;
+    let noiseStrip: HTMLCanvasElement | null = null;
+    let stripSlot = 16;
+    let stripCell = 0;
+
+    const ensureStrips = (cell: number) => {
+      if (innerStrip && noiseStrip && Math.abs(stripCell - cell) < 0.01) return;
+      stripCell = cell;
+      const fontSize = Math.max(2.6, cell - 0.15);
+      stripSlot = Math.max(8, Math.ceil(cell * 2.2));
+      const innerChars = ["#", "@", "%"];
+
+      const ic = document.createElement("canvas");
+      ic.width = innerChars.length * stripSlot;
+      ic.height = stripSlot;
+      const ictx = ic.getContext("2d");
+      if (ictx) {
+        ictx.font = `700 ${fontSize}px ${monoFont}, monospace`;
+        ictx.textAlign = "center";
+        ictx.textBaseline = "middle";
+        ictx.fillStyle = "#061b1f";
+        for (let k = 0; k < innerChars.length; k++) {
+          ictx.fillText(innerChars[k], k * stripSlot + stripSlot * 0.5, stripSlot * 0.52);
+        }
+      }
+      innerStrip = ic;
+
+      const nc = document.createElement("canvas");
+      nc.width = NOISE_GLYPHS.length * stripSlot;
+      nc.height = stripSlot;
+      const nctx = nc.getContext("2d");
+      if (nctx) {
+        nctx.font = `700 ${fontSize}px ${monoFont}, monospace`;
+        nctx.textAlign = "center";
+        nctx.textBaseline = "middle";
+        nctx.fillStyle = "#d8ecea";
+        for (let k = 0; k < NOISE_GLYPHS.length; k++) {
+          nctx.fillText(NOISE_GLYPHS[k], k * stripSlot + stripSlot * 0.5, stripSlot * 0.52);
+        }
+      }
+      noiseStrip = nc;
+    };
 
     const syncHeadingBox = () => {
       const r = canvas.getBoundingClientRect();
@@ -94,6 +136,7 @@ export function AsciiWordArt({
       glowCanvas.width = gCols;
       glowCanvas.height = gRows;
       gImg = gctx.createImageData(gCols, gRows);
+      ensureStrips(grid.cell);
 
       window.requestAnimationFrame(syncHeadingBox);
     };
@@ -165,8 +208,22 @@ export function AsciiWordArt({
             Math.floor(cellHash(i, tick) * NOISE_GLYPHS.length) %
             NOISE_GLYPHS.length;
           ctx.globalAlpha = localFade * 0.72;
-          ctx.fillStyle = `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
-          ctx.fillText(NOISE_GLYPHS[noiseIdx], cx, cy + 0.2);
+          if (noiseStrip) {
+            ctx.drawImage(
+              noiseStrip,
+              noiseIdx * stripSlot,
+              0,
+              stripSlot,
+              stripSlot,
+              cx - stripSlot * 0.5,
+              cy - stripSlot * 0.5,
+              stripSlot,
+              stripSlot
+            );
+          } else {
+            ctx.fillStyle = `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+            ctx.fillText(NOISE_GLYPHS[noiseIdx], cx, cy + 0.2);
+          }
           continue;
         }
 
@@ -220,10 +277,24 @@ export function AsciiWordArt({
             tileSize
           );
 
-          const innerChar = alpha > 0.88 ? (h < 0.5 ? "#" : "@") : "%";
+          const innerIdx = alpha > 0.88 ? (h < 0.5 ? 0 : 1) : 2;
           ctx.globalAlpha = 0.26 * localFade;
-          ctx.fillStyle = "#061b1f";
-          ctx.fillText(innerChar, cx, cy + 0.25);
+          if (innerStrip) {
+            ctx.drawImage(
+              innerStrip,
+              innerIdx * stripSlot,
+              0,
+              stripSlot,
+              stripSlot,
+              cx - stripSlot * 0.5,
+              cy - stripSlot * 0.5,
+              stripSlot,
+              stripSlot
+            );
+          } else {
+            ctx.fillStyle = "#061b1f";
+            ctx.fillText(innerIdx === 0 ? "#" : innerIdx === 1 ? "@" : "%", cx, cy + 0.25);
+          }
         } else if (isEdge === 1) {
           ctx.globalAlpha =
             Math.min(1, 0.52 + alpha * 0.42 + 0.28 * L) * localFade;

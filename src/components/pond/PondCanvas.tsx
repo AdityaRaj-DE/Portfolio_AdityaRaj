@@ -4,7 +4,6 @@ import { useEffect, useRef } from "react";
 import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 import { POND_CONFIG } from "./pondConfig";
 import { pondStore } from "./pondStore";
-import { usePondSection } from "./usePondSection";
 import {
   addKoiToWorld,
   createPondWorld,
@@ -54,7 +53,6 @@ function collectAvoidRects(): RectBox[] {
 }
 
 export function PondCanvas() {
-  usePondSection();
   const glCanvasRef = useRef<HTMLCanvasElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const worldRef = useRef<PondWorld | null>(null);
@@ -246,10 +244,15 @@ export function PondCanvas() {
       }
     };
 
+    let avoidRaf = 0;
     const refreshAvoidRects = () => {
-      if (worldRef.current) {
-        worldRef.current.avoidRects = collectAvoidRects();
-      }
+      if (avoidRaf) return;
+      avoidRaf = window.requestAnimationFrame(() => {
+        avoidRaf = 0;
+        if (worldRef.current) {
+          worldRef.current.avoidRects = collectAvoidRects();
+        }
+      });
     };
 
     window.addEventListener("resize", configureSize);
@@ -324,6 +327,7 @@ export function PondCanvas() {
 
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
+      if (avoidRaf) window.cancelAnimationFrame(avoidRaf);
       unsubStore();
       unsubCmd();
       waterGL?.dispose();

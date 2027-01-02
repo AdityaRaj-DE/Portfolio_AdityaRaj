@@ -22,11 +22,17 @@ export function useAsciiScramble(
     if (reducedMotion) return;
 
     const start = performance.now();
+    let lastUpdate = 0;
     const len = target.length;
 
     const tick = (now: number) => {
       const elapsed = now - start;
       const progress = Math.min(1, elapsed / durationMs);
+      if (progress < 1 && now - lastUpdate < 33) {
+        rafRef.current = window.requestAnimationFrame(tick);
+        return;
+      }
+      lastUpdate = now;
       const revealedCount = Math.floor(progress * len);
 
       let next = "";
