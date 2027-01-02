@@ -24,6 +24,10 @@ import {
 } from "./engine/pond";
 import { renderPond, sampleKoiTintAt } from "./engine/render";
 import { sampleWaterCausticLight } from "./engine/water";
+import {
+  createWaterWebGLRenderer,
+  type WaterWebGLRenderer,
+} from "./engine/waterWebGL";
 import type { LilyPad, RectBox } from "@/types/pond";
 
 function isInteractiveTarget(target: EventTarget | null): boolean {
@@ -51,6 +55,7 @@ function collectAvoidRects(): RectBox[] {
 
 export function PondCanvas() {
   usePondSection();
+  const glCanvasRef = useRef<HTMLCanvasElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const worldRef = useRef<PondWorld | null>(null);
   const reducedMotion = usePrefersReducedMotion();
@@ -60,16 +65,23 @@ export function PondCanvas() {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    const glCanvas = glCanvasRef.current;
+    const waterGL: WaterWebGLRenderer | null = glCanvas
+      ? createWaterWebGLRenderer(glCanvas)
+      : null;
 
     const configureSize = () => {
       const w = window.innerWidth;
       const h = window.innerHeight;
       const isMobile = w < POND_CONFIG.mobileBreakpoint;
-      const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5);
 
       canvas.width = Math.floor(w * dpr);
       canvas.height = Math.floor(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (waterGL) {
+        waterGL.resize(w, h, Math.min(dpr, 1.25));
+      }
 
       if (!worldRef.current) {
         const created = createPondWorld(w, h);
@@ -247,18 +259,16 @@ export function PondCanvas() {
     window.addEventListener("contextmenu", onContextMenu);
     window.addEventListener("keydown", onKeyDown);
 
+    const unsubStore = pondStore.subscribe(() => {
+      refreshAvoidRects();
+    });
+
     let rafId = 0;
     let lastTime = performance.now();
-    let lastAvoidCheck = 0;
 
     const frame = (now: number) => {
       const world = worldRef.current;
       if (!world) return;
-
-      if (now - lastAvoidCheck > 300) {
-        lastAvoidCheck = now;
-        world.avoidRects = collectAvoidRects();
-      }
 
       const snapshot = pondStore.getSnapshot();
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
@@ -266,13 +276,13 @@ export function PondCanvas() {
 
       if (!document.hidden && !snapshot.paused) {
         if (reducedMotion) {
-          renderPond(ctx, world, snapshot, now / 1000);
+          renderPond(ctx, world, snapshot, now / 1000, waterGL);
           return;
         }
         stepPondWorld(world, snapshot, dt, now / 1000);
+        renderPond(ctx, world, snapshot, now / 1000, waterGL);
       }
 
-      renderPond(ctx, world, snapshot, now / 1000);
       rafId = window.requestAnimationFrame(frame);
     };
 
@@ -281,7 +291,8 @@ export function PondCanvas() {
         ctx,
         worldRef.current,
         pondStore.getSnapshot(),
-        performance.now() / 1000
+        performance.now() / 1000,
+        waterGL
       );
       const unsubStatic = pondStore.subscribe(() => {
         if (worldRef.current) {
@@ -289,13 +300,16 @@ export function PondCanvas() {
             ctx,
             worldRef.current,
             pondStore.getSnapshot(),
-            performance.now() / 1000
+            performance.now() / 1000,
+            waterGL
           );
         }
       });
       return () => {
         unsubStatic();
+        unsubStore();
         unsubCmd();
+        waterGL?.dispose();
         window.removeEventListener("resize", configureSize);
         window.removeEventListener("scroll", refreshAvoidRects);
         window.removeEventListener("pointermove", onPointerMove);
@@ -310,7 +324,9 @@ export function PondCanvas() {
 
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
+      unsubStore();
       unsubCmd();
+      waterGL?.dispose();
       document.body.classList.remove("cursor-pointer");
       pondStore.registerSamplers(null);
       window.removeEventListener("resize", configureSize);
@@ -323,10 +339,17 @@ export function PondCanvas() {
   }, [reducedMotion]);
 
   return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden="true"
-      className="fixed inset-0 z-0 h-full w-full pointer-events-none"
-    />
+    <>
+      <canvas
+        ref={glCanvasRef}
+        aria-hidden="true"
+        className="fixed inset-0 z-0 h-full w-full pointer-events-none"
+      />
+      <canvas
+        ref={canvasRef}
+        aria-hidden="true"
+        className="fixed inset-0 z-0 h-full w-full pointer-events-none"
+      />
+    </>
   );
 }

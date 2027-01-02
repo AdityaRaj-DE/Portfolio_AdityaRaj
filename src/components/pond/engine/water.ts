@@ -33,21 +33,29 @@ function buildVoronoiField(seedOffset: number): Float32Array {
   }
 
   for (let y = 0; y < FIELD_SIZE; y++) {
+    const gy0 = Math.floor((y / FIELD_SIZE) * gridN);
     for (let x = 0; x < FIELD_SIZE; x++) {
+      const gx0 = Math.floor((x / FIELD_SIZE) * gridN);
       let d1 = 1e9;
       let d2 = 1e9;
 
-      for (let i = 0; i < pts.length; i++) {
-        let dx = Math.abs(x - pts[i].x);
-        let dy = Math.abs(y - pts[i].y);
-        if (dx > FIELD_SIZE * 0.5) dx = FIELD_SIZE - dx;
-        if (dy > FIELD_SIZE * 0.5) dy = FIELD_SIZE - dy;
-        const d = Math.sqrt(dx * dx + dy * dy);
-        if (d < d1) {
-          d2 = d1;
-          d1 = d;
-        } else if (d < d2) {
-          d2 = d;
+      for (let oy = -1; oy <= 1; oy++) {
+        const ngy = (gy0 + oy + gridN) % gridN;
+        const rowOff = ngy * gridN;
+        for (let ox = -1; ox <= 1; ox++) {
+          const ngx = (gx0 + ox + gridN) % gridN;
+          const pt = pts[rowOff + ngx];
+          let dx = Math.abs(x - pt.x);
+          let dy = Math.abs(y - pt.y);
+          if (dx > FIELD_SIZE * 0.5) dx = FIELD_SIZE - dx;
+          if (dy > FIELD_SIZE * 0.5) dy = FIELD_SIZE - dy;
+          const d = Math.sqrt(dx * dx + dy * dy);
+          if (d < d1) {
+            d2 = d1;
+            d1 = d;
+          } else if (d < d2) {
+            d2 = d;
+          }
         }
       }
 
@@ -60,10 +68,18 @@ function buildVoronoiField(seedOffset: number): Float32Array {
   return field;
 }
 
-function getFields(): { a: Float32Array; b: Float32Array } {
+export function getVoronoiFields(): {
+  a: Float32Array;
+  b: Float32Array;
+  size: number;
+} {
   if (!cachedFieldA) cachedFieldA = buildVoronoiField(17);
   if (!cachedFieldB) cachedFieldB = buildVoronoiField(97);
-  return { a: cachedFieldA, b: cachedFieldB };
+  return { a: cachedFieldA, b: cachedFieldB, size: FIELD_SIZE };
+}
+
+function getFields(): { a: Float32Array; b: Float32Array } {
+  return getVoronoiFields();
 }
 
 /**
@@ -141,15 +157,20 @@ function fbm2D(x: number, y: number, seed: number): number {
  * Pre-renders the submerged pond floor (organic moss carpets + clustered river stones & pebbles)
  * onto an offscreen canvas so caustics and koi swim visibly above a deep, textured riverbed.
  */
-function getPondFloorCanvas(width: number, height: number): HTMLCanvasElement {
+export function getPondFloorCanvas(
+  width: number,
+  height: number
+): HTMLCanvasElement {
   const key = `${Math.round(width / 40)}x${Math.round(height / 40)}`;
   if (cachedFloorCanvas && cachedFloorKey === key) return cachedFloorCanvas;
 
+  const scale = 0.5;
   const off = document.createElement("canvas");
-  off.width = Math.max(1, Math.floor(width));
-  off.height = Math.max(1, Math.floor(height));
+  off.width = Math.max(1, Math.floor(width * scale));
+  off.height = Math.max(1, Math.floor(height * scale));
   const ctx = off.getContext("2d");
   if (!ctx) return off;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
 
   const isMobile = width < 768;
   const cell = 6;
@@ -343,7 +364,7 @@ export function drawPondWater(
         const flipX = Math.abs(tx) % 2 === 1;
         const flipY = Math.abs(ty) % 2 === 1;
         if (!flipX && !flipY) {
-          ctx.drawImage(floor, tx * width, ty * height);
+          ctx.drawImage(floor, tx * width, ty * height, width, height);
         } else {
           ctx.save();
           ctx.translate(
@@ -351,7 +372,7 @@ export function drawPondWater(
             ty * height + (flipY ? height : 0)
           );
           ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
-          ctx.drawImage(floor, 0, 0);
+          ctx.drawImage(floor, 0, 0, width, height);
           ctx.restore();
         }
       }
@@ -556,11 +577,7 @@ export function drawPondWater(
   ctx.restore();
 
   // Rising bubbles
-  for (const b of world.bubbles) {
-    ctx.globalAlpha = b.alpha;
-    ctx.fillStyle = "rgba(196, 248, 238, 0.65)";
-    ctx.fillText(b.radius > 1.8 ? "o" : "°", b.x, b.y);
-  }
+  drawPondBubbles(ctx, world);
   ctx.restore();
 
   // 6. Mood depth darkening (intro brightest, contact deepest)
@@ -570,4 +587,21 @@ export function drawPondWater(
     ctx.fillRect(0, 0, width, height);
     ctx.restore();
   }
+}
+
+export function drawPondBubbles(
+  ctx: CanvasRenderingContext2D,
+  world: PondWorld
+) {
+  if (world.bubbles.length === 0) return;
+  ctx.save();
+  ctx.font = "11px monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "rgba(196, 248, 238, 0.65)";
+  for (const b of world.bubbles) {
+    ctx.globalAlpha = b.alpha;
+    ctx.fillText(b.radius > 1.8 ? "o" : "°", b.x, b.y);
+  }
+  ctx.restore();
 }

@@ -84,7 +84,7 @@ export function AsciiWordArt({
       stageW = outGrid ? Math.max(grid.width, outGrid.width) : grid.width;
       stageH = outGrid ? Math.max(grid.height, outGrid.height) : grid.height;
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.floor(stageW * dpr);
       canvas.height = Math.floor(stageH * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -303,11 +303,17 @@ export function AsciiWordArt({
     }
 
     let rafId = 0;
+    let lastDraw = 0;
     const onResize = () => configure();
     window.addEventListener("resize", onResize);
 
     const loop = (now: number) => {
-      drawFrame(now);
+      const age = now / 1000 - bornAtSec;
+      const inTransition = age < DISSOLVE_DURATION_SEC + 0.1;
+      if (!document.hidden && (inTransition || now - lastDraw >= 41)) {
+        lastDraw = now;
+        drawFrame(now);
+      }
       rafId = window.requestAnimationFrame(loop);
     };
     rafId = window.requestAnimationFrame(loop);

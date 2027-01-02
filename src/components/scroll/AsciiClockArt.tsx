@@ -90,7 +90,7 @@ export function AsciiClockArt({
       stageW = Math.ceil(Math.max(maxDigitW * 4 + colonW, chars.reduce((s, c) => s + (glyphMap[c]?.width ?? sample0.width) - cell * 2.6, 0)) + cell * 5);
       stageH = sample0.height;
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.floor(stageW * dpr);
       canvas.height = Math.floor(stageH * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -259,11 +259,15 @@ export function AsciiClockArt({
     }
 
     let rafId = 0;
+    let lastDraw = 0;
     const onResize = () => configure();
     window.addEventListener("resize", onResize);
 
     const loop = (now: number) => {
-      drawFrame(now);
+      if (!document.hidden && now - lastDraw >= 41) {
+        lastDraw = now;
+        drawFrame(now);
+      }
       rafId = window.requestAnimationFrame(loop);
     };
     rafId = window.requestAnimationFrame(loop);

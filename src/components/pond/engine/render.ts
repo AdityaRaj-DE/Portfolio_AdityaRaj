@@ -7,10 +7,12 @@ import type {
 import { KOI_PALETTES, POND_CONFIG } from "../pondConfig";
 import { pondStore } from "../pondStore";
 import { drawPondFoliage } from "./foliage";
+import { drawAtlasGlyph } from "./glyphAtlas";
 import { applyLightingToRgb, computePondLighting } from "./lighting";
 import { drawLilyPads } from "./lilypads";
 import type { PondWorld } from "./pond";
-import { drawPondWater } from "./water";
+import { drawPondBubbles, drawPondWater } from "./water";
+import type { WaterWebGLRenderer } from "./waterWebGL";
 
 function getBodyWidthAt(t: number, maxHalfWidth: number): number {
   // Biological koi profile: broad rounded head/shoulders at ~30% length, slim peduncle
@@ -121,6 +123,21 @@ function dimAt(box: RectBox | null, x: number, y: number): number {
   return 0.14 + 0.86 * s;
 }
 
+function koiNearHeadingBox(koi: KoiEntity, box: RectBox | null): RectBox | null {
+  if (!box) return null;
+  const mid = koi.renderSegments[Math.floor(koi.renderSegments.length * 0.45)];
+  const reach = koi.length * 0.78 + 48;
+  if (
+    mid.x + reach < box.left ||
+    mid.x - reach > box.right ||
+    mid.y + reach < box.top ||
+    mid.y - reach > box.bottom
+  ) {
+    return null;
+  }
+  return box;
+}
+
 /**
  * Samples the RGB color & blend weight of the shallowest koi underneath (px, py)
  * so ASCII headings can absorb the color of koi swimming beneath them.
@@ -185,10 +202,12 @@ function drawAsciiKoi(
   headingBox: RectBox | null,
   lighting: PondLightingState
 ) {
+  const localBox = koiNearHeadingBox(koi, headingBox);
   const palette = KOI_PALETTES[koi.pattern];
   const scale = 1 - koi.depth * 0.24;
   const alpha = Math.max(0.34, 1 - koi.depth * 0.56);
   const cell = koi.depth > 0.45 ? 5 : 4;
+  const fontSize = cell + 1;
   const maxHalfWidth = koi.length * POND_CONFIG.size.widthRatio * scale;
 
   const segs = koi.renderSegments;
@@ -205,9 +224,6 @@ function drawAsciiKoi(
 
   ctx.save();
   ctx.fillStyle = "#01090b";
-  ctx.font = `${cell + 1}px monospace`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
   for (let i = 0; i < 28; i++) {
     const u = i / 27;
     const pt = sampleSpineAt(koi, u);
@@ -220,20 +236,18 @@ function drawAsciiKoi(
     for (let k = -steps; k <= steps; k++) {
       const gx = Math.round((sx + px * k * cell) / cell) * cell;
       const gy = Math.round((sy + py * k * cell) / cell) * cell;
-      const d = dimAt(headingBox, gx, gy);
+      const d = dimAt(localBox, gx, gy);
       ctx.globalAlpha = shadowAlpha * 0.55 * d;
       ctx.fillRect(gx - cell * 0.46, gy - cell * 0.46, cell * 0.92, cell * 0.92);
       ctx.globalAlpha = shadowAlpha * d;
-      ctx.fillText(Math.abs(k) < steps * 0.5 ? ":" : ".", gx, gy);
+      drawAtlasGlyph(ctx, Math.abs(k) < steps * 0.5 ? ":" : ".", gx, gy, "#01090b", fontSize);
     }
   }
   ctx.restore();
 
   // 2. High-detail ASCII side (pectoral) fins, pelvic fins & forked tail
   ctx.save();
-  ctx.font = `${cell + 1}px monospace`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
+  const finColor = getTintedColor(palette.fin, lighting);
 
   const drawAsciiFin = (
     anchorX: number,
@@ -254,15 +268,15 @@ function drawAsciiKoi(
         const fy = baseY + Math.sin(finAngle) * r + Math.cos(finAngle) * w;
         const gx = Math.round(fx / cell) * cell;
         const gy = Math.round(fy / cell) * cell;
-        const d = dimAt(headingBox, gx, gy);
+        const d = dimAt(localBox, gx, gy);
 
-        ctx.fillStyle = getTintedColor(palette.fin, lighting);
+        ctx.fillStyle = finColor;
         ctx.globalAlpha = alpha * (0.28 * (1 - t * 0.45)) * d;
         ctx.fillRect(gx - cell * 0.46, gy - cell * 0.46, cell * 0.92, cell * 0.92);
 
         ctx.globalAlpha = alpha * (0.85 - t * 0.25) * d;
         const ch = t > 0.72 ? "~" : side > 0 ? "/" : "\\";
-        ctx.fillText(ch, gx, gy);
+        drawAtlasGlyph(ctx, ch, gx, gy, finColor, fontSize);
       }
     }
   };
@@ -289,15 +303,15 @@ function drawAsciiKoi(
       const ty = tail.y + Math.sin(tailAngle) * r + Math.cos(tailAngle) * w;
       const gx = Math.round(tx / cell) * cell;
       const gy = Math.round(ty / cell) * cell;
-      const d = dimAt(headingBox, gx, gy);
+      const d = dimAt(localBox, gx, gy);
 
-      ctx.fillStyle = getTintedColor(palette.fin, lighting);
+      ctx.fillStyle = finColor;
       ctx.globalAlpha = alpha * (0.26 * (1 - t * 0.4)) * d;
       ctx.fillRect(gx - cell * 0.46, gy - cell * 0.46, cell * 0.92, cell * 0.92);
 
       ctx.globalAlpha = alpha * (0.88 - t * 0.25) * d;
       const ch = t > 0.75 ? "~" : Math.abs(w) > forkHalf * 0.5 ? "/" : "=";
-      ctx.fillText(ch, gx, gy);
+      drawAtlasGlyph(ctx, ch, gx, gy, finColor, fontSize);
     }
   }
   ctx.restore();
@@ -306,9 +320,6 @@ function drawAsciiKoi(
   visitedCells.clear();
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.font = `bold ${cell + 1}px monospace`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
 
   const longSteps = Math.max(36, Math.round((koi.length * scale) / (cell * 0.85)));
 
@@ -334,7 +345,7 @@ function drawAsciiKoi(
       const edgeFactor = Math.abs(vNorm);
       const { fill, glyphSet, isPatch } = getPatchColor(koi, u, vNorm);
       const litFill = getTintedColor(fill, lighting);
-      const d = dimAt(headingBox, gx, gy);
+      const d = dimAt(localBox, gx, gy);
 
       // Subtle tinted cell backing so patches & silhouette read vividly over deep teal
       ctx.fillStyle = litFill;
@@ -353,8 +364,7 @@ function drawAsciiKoi(
       }
 
       ctx.globalAlpha = alpha * (edgeFactor > 0.85 ? 0.72 : 0.96) * d;
-      ctx.fillStyle = litFill;
-      ctx.fillText(char, gx, gy);
+      drawAtlasGlyph(ctx, char, gx, gy, litFill, fontSize, true);
     }
   }
 
@@ -376,12 +386,11 @@ function drawAsciiKoi(
           cell
       ) * cell;
 
-    const d = dimAt(headingBox, ex, ey);
+    const d = dimAt(localBox, ex, ey);
     ctx.globalAlpha = alpha * d;
     ctx.fillStyle = palette.eye;
     ctx.fillRect(ex - cell * 0.45, ey - cell * 0.45, cell * 0.9, cell * 0.9);
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText("o", ex, ey);
+    drawAtlasGlyph(ctx, "o", ex, ey, "#ffffff", fontSize, true);
   }
 
   // 5. Subtle mono tag on active project koi in Projects mood
@@ -404,7 +413,8 @@ export function renderPond(
   ctx: CanvasRenderingContext2D,
   world: PondWorld,
   snapshot: PondStateSnapshot,
-  nowSec: number
+  nowSec: number,
+  waterGL?: WaterWebGLRenderer | null
 ) {
   const lighting = computePondLighting(
     snapshot.customization.timeOfDay,
@@ -412,16 +422,27 @@ export function renderPond(
   );
   const hasZoom = world.cameraZoom > 1.001;
 
+  if (waterGL) {
+    waterGL.render(world, lighting, nowSec);
+    ctx.clearRect(0, 0, world.width, world.height);
+  }
+
   if (hasZoom) {
-    ctx.fillStyle = lighting.palette.edge;
-    ctx.fillRect(0, 0, world.width, world.height);
+    if (!waterGL) {
+      ctx.fillStyle = lighting.palette.edge;
+      ctx.fillRect(0, 0, world.width, world.height);
+    }
     ctx.save();
     ctx.translate(world.width * 0.5, world.height * 0.5);
     ctx.scale(world.cameraZoom, world.cameraZoom);
     ctx.translate(-world.cameraX, -world.cameraY);
   }
 
-  drawPondWater(ctx, world, lighting, nowSec);
+  if (waterGL) {
+    drawPondBubbles(ctx, world);
+  } else {
+    drawPondWater(ctx, world, lighting, nowSec);
+  }
 
   // Organic broken ASCII wave-packet ripples & V-shaped fish wakes (no rigid circles)
   ctx.save();
