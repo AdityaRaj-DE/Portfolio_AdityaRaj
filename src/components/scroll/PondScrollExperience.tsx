@@ -110,11 +110,11 @@ export function PondScrollExperience() {
         {/* Centered ASCII Text Stage: fades smoothly when zoomed onto a project lily pad */}
         <section
           aria-live="polite"
-          className={`fixed top-[22vh] sm:top-[24vh] left-1/2 -translate-x-1/2 z-20 max-w-xl w-full px-5 text-center select-none transition-opacity duration-500 ${
+          className={`fixed top-[40vh] left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 max-w-3xl w-full px-5 text-center select-none transition-opacity duration-500 ${
             openProjectItem ? "opacity-0 pointer-events-none" : "opacity-100"
           }`}
         >
-          <h1 className="h-[110px] sm:h-[175px] flex items-center justify-center">
+          <h1 className="h-[120px] sm:h-[192px] flex items-center justify-center">
             <span className="sr-only">{targetTitle}</span>
             <AsciiWordArt
               headingKey={headingKey}

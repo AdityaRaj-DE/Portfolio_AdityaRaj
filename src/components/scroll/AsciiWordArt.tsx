@@ -41,12 +41,22 @@ export function AsciiWordArt({
         .getPropertyValue("--font-mono-loaded")
         .trim() || "monospace";
 
+    const prevKey = prevKeyRef.current;
     const nextPair = BAKED_ASCII_HEADINGS[headingKey];
     const prevPair =
-      prevKeyRef.current && prevKeyRef.current !== headingKey
-        ? BAKED_ASCII_HEADINGS[prevKeyRef.current]
+      prevKey && prevKey !== headingKey
+        ? BAKED_ASCII_HEADINGS[prevKey]
         : null;
     prevKeyRef.current = headingKey;
+
+    const scaleGrid = (g: BakedAsciiGrid, factor: number): BakedAsciiGrid => ({
+      ...g,
+      width: Math.round(g.width * factor),
+      height: Math.round(g.height * factor),
+      cell: g.cell * factor,
+    });
+    const inScale = headingKey === "hello" ? 1.05 : 1.1;
+    const outScale = prevKey === "hello" ? 1.05 : 1.1;
 
     let grid: BakedAsciiGrid = nextPair.desktop;
     let outGrid: BakedAsciiGrid | null = prevPair ? prevPair.desktop : null;
@@ -116,11 +126,9 @@ export function AsciiWordArt({
 
     const configure = () => {
       const isMobile = window.innerWidth < 640;
-      grid = isMobile ? nextPair.mobile : nextPair.desktop;
+      grid = scaleGrid(isMobile ? nextPair.mobile : nextPair.desktop, inScale);
       outGrid = prevPair
-        ? isMobile
-          ? prevPair.mobile
-          : prevPair.desktop
+        ? scaleGrid(isMobile ? prevPair.mobile : prevPair.desktop, outScale)
         : null;
 
       stageW = outGrid ? Math.max(grid.width, outGrid.width) : grid.width;
