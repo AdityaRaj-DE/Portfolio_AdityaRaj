@@ -428,7 +428,11 @@ export function createWaterWebGLRenderer(
 
   const updateShadeTexture = (world: PondWorld) => {
     const firstObs = world.obstacles[0];
-    const key = `${world.width}x${world.height}:${world.obstacles.length}:${firstObs ? Math.round(firstObs.x) : 0}`;
+    const key = `${world.width}x${world.height}:${world.obstacles.length}:${
+      firstObs
+        ? `${Math.round(firstObs.x * 10)},${Math.round(firstObs.y * 10)},${firstObs.seed}`
+        : 0
+    }`;
     if (key === lastShadeKey) return;
     lastShadeKey = key;
 
