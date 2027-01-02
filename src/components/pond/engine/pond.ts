@@ -260,15 +260,45 @@ export function spawnRipple(
 }
 
 export function dropFood(world: PondWorld, x: number, y: number) {
+  const targetCount = 7 + Math.floor(Math.random() * 7); // 7..13 pellets
+  const pattern = Math.floor(Math.random() * 3); // 0: organic scatter, 1: hand-toss arc, 2: multi-clump
+  const throwAngle = Math.random() * Math.PI * 2;
+  const maxSpread = 28 + Math.random() * 26;
+  const clumpCount = 2 + Math.floor(Math.random() * 2);
+  const clumps = Array.from({ length: clumpCount }, () => {
+    const a = Math.random() * Math.PI * 2;
+    const d = 8 + Math.random() * 24;
+    return { dx: Math.cos(a) * d, dy: Math.sin(a) * d };
+  });
+
   let dropped = 0;
-  for (let i = 0; i < world.pellets.length && dropped < 10; i++) {
+  for (let i = 0; i < world.pellets.length && dropped < targetCount; i++) {
     const p = world.pellets[i];
     if (p.active) continue;
-    const angle = (dropped / 10) * Math.PI * 2 + (dropped % 3) * 0.25;
-    const dist = 8 + (dropped % 4) * 8;
-    p.active = true;
-    let px = x + Math.cos(angle) * dist;
-    let py = y + Math.sin(angle) * dist;
+
+    let angle = Math.random() * Math.PI * 2;
+    let dist = Math.sqrt(Math.random()) * maxSpread;
+    let px = x;
+    let py = y;
+
+    if (pattern === 1) {
+      // Hand-toss arc: elongated fan in a random direction
+      const fan = (Math.random() - 0.5) * 1.15;
+      angle = throwAngle + fan;
+      dist = 6 + Math.random() * (maxSpread * 1.25);
+      px = x + Math.cos(angle) * dist;
+      py = y + Math.sin(angle) * dist;
+    } else if (pattern === 2) {
+      // Multi-clump: 2-3 uneven clusters plus stray crumbs
+      const c = clumps[dropped % clumps.length];
+      angle = Math.random() * Math.PI * 2;
+      dist = Math.random() * 14;
+      px = x + c.dx + Math.cos(angle) * dist;
+      py = y + c.dy + Math.sin(angle) * dist;
+    } else {
+      px = x + Math.cos(angle) * dist;
+      py = y + Math.sin(angle) * dist;
+    }
 
     // Push food outside rocks/bushes into open water
     for (const obs of world.obstacles) {
@@ -283,17 +313,21 @@ export function dropFood(world: PondWorld, x: number, y: number) {
       }
     }
 
+    const driftSpeed = 4 + Math.random() * 14;
+    const driftAngle = pattern === 1 ? angle + (Math.random() - 0.5) * 0.4 : Math.random() * Math.PI * 2;
+
+    p.active = true;
     p.x = px;
     p.y = py;
-    p.vx = Math.cos(angle) * 10;
-    p.vy = Math.sin(angle) * 10;
-    p.radius = 3.2;
+    p.vx = Math.cos(driftAngle) * driftSpeed;
+    p.vy = Math.sin(driftAngle) * driftSpeed;
+    p.radius = 2.4 + Math.random() * 1.4;
     p.age = 0;
-    p.maxAge = POND_CONFIG.pelletLifetimeSec;
+    p.maxAge = POND_CONFIG.pelletLifetimeSec * (0.8 + Math.random() * 0.35);
     p.claim = 0;
     dropped++;
   }
-  spawnRipple(world, x, y, 0.95, "water");
+  spawnRipple(world, x, y, 0.85 + Math.random() * 0.25, "water");
 }
 
 export function handleWaterClick(
