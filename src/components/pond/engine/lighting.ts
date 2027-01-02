@@ -19,6 +19,9 @@ interface PhaseStop {
   deepTint: RGB;
   dapple: RGB;
   speck: RGB;
+  tintRgb: [number, number, number];
+  tintStrength: number;
+  brightness: number;
   moon: number;
 }
 
@@ -31,6 +34,9 @@ const PHASE_STOPS: readonly PhaseStop[] = [
     deepTint: { r: 4, g: 18, b: 34 },
     dapple: { r: 176, g: 210, b: 255, a: 0.065 },
     speck: { r: 180, g: 214, b: 255, a: 0.16 },
+    tintRgb: [36, 76, 132],
+    tintStrength: 0.44,
+    brightness: 0.68,
     moon: 1,
   },
   {
@@ -41,6 +47,9 @@ const PHASE_STOPS: readonly PhaseStop[] = [
     deepTint: { r: 9, g: 40, b: 48 },
     dapple: { r: 255, g: 198, b: 152, a: 0.085 },
     speck: { r: 255, g: 222, b: 188, a: 0.18 },
+    tintRgb: [255, 196, 148],
+    tintStrength: 0.16,
+    brightness: 0.92,
     moon: 0.15,
   },
   {
@@ -51,6 +60,9 @@ const PHASE_STOPS: readonly PhaseStop[] = [
     deepTint: { r: 6, g: 32, b: 37 },
     dapple: { r: 176, g: 248, b: 232, a: 0.075 },
     speck: { r: 170, g: 240, b: 226, a: 0.18 },
+    tintRgb: [255, 255, 255],
+    tintStrength: 0,
+    brightness: 1.0,
     moon: 0,
   },
   {
@@ -61,6 +73,9 @@ const PHASE_STOPS: readonly PhaseStop[] = [
     deepTint: { r: 8, g: 30, b: 44 },
     dapple: { r: 255, g: 172, b: 120, a: 0.085 },
     speck: { r: 255, g: 204, b: 166, a: 0.17 },
+    tintRgb: [255, 152, 98],
+    tintStrength: 0.22,
+    brightness: 0.84,
     moon: 0.35,
   },
   {
@@ -71,6 +86,9 @@ const PHASE_STOPS: readonly PhaseStop[] = [
     deepTint: { r: 4, g: 18, b: 34 },
     dapple: { r: 176, g: 210, b: 255, a: 0.065 },
     speck: { r: 180, g: 214, b: 255, a: 0.16 },
+    tintRgb: [36, 76, 132],
+    tintStrength: 0.44,
+    brightness: 0.68,
     moon: 1,
   },
   {
@@ -81,6 +99,9 @@ const PHASE_STOPS: readonly PhaseStop[] = [
     deepTint: { r: 4, g: 18, b: 34 },
     dapple: { r: 176, g: 210, b: 255, a: 0.065 },
     speck: { r: 180, g: 214, b: 255, a: 0.16 },
+    tintRgb: [36, 76, 132],
+    tintStrength: 0.44,
+    brightness: 0.68,
     moon: 1,
   },
 ];
@@ -149,6 +170,17 @@ export function computePondLighting(
   const shadowDy = (0.65 - celestialNy) * 1.6 * stretch;
   const shadowAlpha = lerp(0.46, 0.34, moonStrength);
 
+  const tintRgb: [number, number, number] = [
+    Math.round(lerp(s0.tintRgb[0], s1.tintRgb[0], t)),
+    Math.round(lerp(s0.tintRgb[1], s1.tintRgb[1], t)),
+    Math.round(lerp(s0.tintRgb[2], s1.tintRgb[2], t)),
+  ];
+  const tintStrength = lerp(s0.tintStrength, s1.tintStrength, t);
+  const brightness = lerp(s0.brightness, s1.brightness, t);
+  const tintKey = `${Math.round(tintStrength * 12)}-${Math.round(
+    brightness * 12
+  )}-${Math.round(tintRgb[0] / 24)}`;
+
   return {
     hour,
     moonStrength,
@@ -157,6 +189,69 @@ export function computePondLighting(
     shadowAlpha,
     celestialNx,
     celestialNy,
+    tintRgb,
+    tintStrength,
+    brightness,
+    tintKey,
     palette,
   };
+}
+
+/**
+ * Applies time-of-day atmospheric tint & brightness to a base RGB triple.
+ */
+export function applyLightingToRgb(
+  r: number,
+  g: number,
+  b: number,
+  lighting: PondLightingState
+): string {
+  const s = lighting.tintStrength;
+  const br = lighting.brightness;
+  const tr = Math.round(lerp(r, lighting.tintRgb[0], s) * br);
+  const tg = Math.round(lerp(g, lighting.tintRgb[1], s) * br);
+  const tb = Math.round(lerp(b, lighting.tintRgb[2], s) * br);
+  return `rgb(${tr}, ${tg}, ${tb})`;
+}
+
+/**
+ * Produces a cached offscreen tinted copy of an ASCII sprite canvas so foliage
+ * and lily pads match Dawn/Day/Dusk/Night lighting at zero per-frame cost.
+ */
+export function getTintedSprite(
+  cache: Map<string, HTMLCanvasElement>,
+  baseKey: string,
+  baseSprite: HTMLCanvasElement,
+  lighting: PondLightingState
+): HTMLCanvasElement {
+  if (lighting.tintStrength < 0.02 && lighting.brightness > 0.98) {
+    return baseSprite;
+  }
+  const key = `${baseKey}-${lighting.tintKey}`;
+  const cached = cache.get(key);
+  if (cached) return cached;
+
+  const off = document.createElement("canvas");
+  off.width = baseSprite.width;
+  off.height = baseSprite.height;
+  const ctx = off.getContext("2d");
+  if (!ctx) return baseSprite;
+
+  ctx.drawImage(baseSprite, 0, 0);
+
+  // Darken slightly for twilight/night, then apply atmospheric tint clipped to sprite alpha
+  if (lighting.brightness < 0.98) {
+    ctx.globalCompositeOperation = "source-atop";
+    ctx.fillStyle = `rgba(2, 8, 18, ${(1 - lighting.brightness).toFixed(2)})`;
+    ctx.fillRect(0, 0, off.width, off.height);
+  }
+  if (lighting.tintStrength > 0.02) {
+    ctx.globalCompositeOperation = "source-atop";
+    const [tr, tg, tb] = lighting.tintRgb;
+    ctx.fillStyle = `rgba(${tr}, ${tg}, ${tb}, ${(lighting.tintStrength * 0.78).toFixed(2)})`;
+    ctx.fillRect(0, 0, off.width, off.height);
+  }
+
+  cache.set(key, off);
+  return off;
 }

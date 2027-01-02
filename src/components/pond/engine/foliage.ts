@@ -1,4 +1,5 @@
 import type {
+  PondLightingState,
   PondObstacle,
   PondObstacleKind,
   PondObstacleVariant,
@@ -7,6 +8,7 @@ import {
   FOLIAGE_GEN_CONFIG,
   POND_CONFIG,
 } from "../pondConfig";
+import { getTintedSprite } from "./lighting";
 import { clamp, lerp, randomInRange } from "./math";
 
 const ROCK_GLYPHS = ["@", "#", "%", "=", "+", "*", ":", "."] as const;
@@ -380,7 +382,12 @@ function buildBushSprite(
   return off;
 }
 
-function getObstacleSprite(obs: PondObstacle): {
+const tintedFoliageCache = new Map<string, HTMLCanvasElement>();
+
+function getObstacleSprite(
+  obs: PondObstacle,
+  lighting?: PondLightingState
+): {
   sprite: HTMLCanvasElement;
   shadow: HTMLCanvasElement;
 } {
@@ -418,7 +425,11 @@ function getObstacleSprite(obs: PondObstacle): {
     shadowCache.set(key, shadow);
   }
 
-  return { sprite, shadow };
+  const finalSprite = lighting
+    ? getTintedSprite(tintedFoliageCache, key, sprite, lighting)
+    : sprite;
+
+  return { sprite: finalSprite, shadow };
 }
 
 function pickRandom<T>(arr: readonly T[]): T {
@@ -588,7 +599,8 @@ export function resizePondObstacles(
 export function drawPondFoliage(
   ctx: CanvasRenderingContext2D,
   obstacles: PondObstacle[],
-  nowSec: number
+  nowSec: number,
+  lighting?: PondLightingState
 ) {
   if (typeof document === "undefined") return;
 
@@ -607,7 +619,7 @@ export function drawPondFoliage(
           ? Math.sin(nowSec * 0.68 + obs.swayPhase) * 0.02
           : 0;
 
-      const { sprite, shadow } = getObstacleSprite(obs);
+      const { sprite, shadow } = getObstacleSprite(obs, lighting);
 
       // 1. Subtle shimmering water reflection cast just below/around overhanging bushes
       if (obs.kind === "bush") {
@@ -623,11 +635,16 @@ export function drawPondFoliage(
         ctx.restore();
       }
 
-      // 2. Shape-matched cast shadow onto water / pond floor down-right
-      const shadowOffsetX = obs.kind === "bush" ? 20 + swayX * 1.25 : 13;
-      const shadowOffsetY = obs.kind === "bush" ? 24 + swayY * 1.25 : 16;
+      // 2. Shape-matched cast shadow onto water / pond floor
+      const sDx = lighting ? lighting.shadowDx : 0.85;
+      const sDy = lighting ? lighting.shadowDy : 1.0;
+      const sBaseA = lighting ? lighting.shadowAlpha : 0.44;
+      const shadowOffsetX =
+        obs.kind === "bush" ? sDx * 22 + swayX * 1.25 : sDx * 14;
+      const shadowOffsetY =
+        obs.kind === "bush" ? sDy * 24 + swayY * 1.25 : sDy * 16;
       ctx.save();
-      ctx.globalAlpha = obs.kind === "bush" ? 0.48 : 0.44;
+      ctx.globalAlpha = obs.kind === "bush" ? sBaseA + 0.04 : sBaseA;
       ctx.translate(obs.x + shadowOffsetX, obs.y + shadowOffsetY);
       if (swayRot !== 0) ctx.rotate(swayRot);
       ctx.drawImage(shadow, -shadow.width * 0.5, -shadow.height * 0.5);
@@ -639,7 +656,10 @@ export function drawPondFoliage(
         ctx.font = "9px monospace";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillStyle = "rgba(186, 240, 232, 0.45)";
+        ctx.fillStyle =
+          lighting && lighting.moonStrength > 0.5
+            ? "rgba(186, 214, 255, 0.36)"
+            : "rgba(186, 240, 232, 0.45)";
         const ringCount = 12;
         for (let w = 0; w < ringCount; w++) {
           const a = (w / ringCount) * Math.PI * 2 + nowSec * 0.12;

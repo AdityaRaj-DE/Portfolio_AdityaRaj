@@ -7,7 +7,7 @@ import type {
 import { KOI_PALETTES, POND_CONFIG } from "../pondConfig";
 import { pondStore } from "../pondStore";
 import { drawPondFoliage } from "./foliage";
-import { computePondLighting } from "./lighting";
+import { applyLightingToRgb, computePondLighting } from "./lighting";
 import { drawLilyPads } from "./lilypads";
 import type { PondWorld } from "./pond";
 import { drawPondWater } from "./water";
@@ -83,6 +83,7 @@ function getPatchColor(
 }
 
 const hexRgbCache = new Map<string, [number, number, number]>();
+const tintedColorCache = new Map<string, string>();
 
 function parseHexRgb(hex: string): [number, number, number] {
   const cached = hexRgbCache.get(hex);
@@ -94,6 +95,18 @@ function parseHexRgb(hex: string): [number, number, number] {
   const rgb: [number, number, number] = [r, g, b];
   hexRgbCache.set(hex, rgb);
   return rgb;
+}
+
+function getTintedColor(hex: string, lighting: PondLightingState): string {
+  if (lighting.tintStrength < 0.02 && lighting.brightness > 0.98) return hex;
+  const key = `${hex}-${lighting.tintKey}`;
+  let tinted = tintedColorCache.get(key);
+  if (!tinted) {
+    const [r, g, b] = parseHexRgb(hex);
+    tinted = applyLightingToRgb(r, g, b, lighting);
+    tintedColorCache.set(key, tinted);
+  }
+  return tinted;
 }
 
 function dimAt(box: RectBox | null, x: number, y: number): number {
@@ -243,7 +256,7 @@ function drawAsciiKoi(
         const gy = Math.round(fy / cell) * cell;
         const d = dimAt(headingBox, gx, gy);
 
-        ctx.fillStyle = palette.fin;
+        ctx.fillStyle = getTintedColor(palette.fin, lighting);
         ctx.globalAlpha = alpha * (0.28 * (1 - t * 0.45)) * d;
         ctx.fillRect(gx - cell * 0.46, gy - cell * 0.46, cell * 0.92, cell * 0.92);
 
@@ -278,7 +291,7 @@ function drawAsciiKoi(
       const gy = Math.round(ty / cell) * cell;
       const d = dimAt(headingBox, gx, gy);
 
-      ctx.fillStyle = palette.fin;
+      ctx.fillStyle = getTintedColor(palette.fin, lighting);
       ctx.globalAlpha = alpha * (0.26 * (1 - t * 0.4)) * d;
       ctx.fillRect(gx - cell * 0.46, gy - cell * 0.46, cell * 0.92, cell * 0.92);
 
@@ -320,10 +333,11 @@ function drawAsciiKoi(
       const vNorm = hw > 0 ? dist / hw : 0;
       const edgeFactor = Math.abs(vNorm);
       const { fill, glyphSet, isPatch } = getPatchColor(koi, u, vNorm);
+      const litFill = getTintedColor(fill, lighting);
       const d = dimAt(headingBox, gx, gy);
 
       // Subtle tinted cell backing so patches & silhouette read vividly over deep teal
-      ctx.fillStyle = fill;
+      ctx.fillStyle = litFill;
       ctx.globalAlpha = alpha * (edgeFactor > 0.82 ? 0.16 : 0.28) * d;
       ctx.fillRect(gx - cell * 0.48, gy - cell * 0.48, cell * 0.96, cell * 0.96);
 
@@ -339,7 +353,7 @@ function drawAsciiKoi(
       }
 
       ctx.globalAlpha = alpha * (edgeFactor > 0.85 ? 0.72 : 0.96) * d;
-      ctx.fillStyle = fill;
+      ctx.fillStyle = litFill;
       ctx.fillText(char, gx, gy);
     }
   }
@@ -518,9 +532,7 @@ export function renderPond(
     nowSec,
     world.decorativePadPresence,
     null,
-    lighting.shadowDx,
-    lighting.shadowDy,
-    lighting.shadowAlpha
+    lighting
   );
   drawLilyPads(
     ctx,
@@ -528,13 +540,11 @@ export function renderPond(
     nowSec,
     world.projectPadPresence,
     hideProjectLabel,
-    lighting.shadowDx,
-    lighting.shadowDy,
-    lighting.shadowAlpha
+    lighting
   );
 
   // Surrounding ASCII rocks & overhanging bushes sit above lily pads
-  drawPondFoliage(ctx, world.obstacles, nowSec);
+  drawPondFoliage(ctx, world.obstacles, nowSec, lighting);
 
   if (hasZoom) {
     ctx.restore();

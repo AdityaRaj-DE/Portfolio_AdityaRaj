@@ -1,6 +1,12 @@
-import type { LilyPad, PondObstacle, RectBox } from "@/types/pond";
+import type {
+  LilyPad,
+  PondLightingState,
+  PondObstacle,
+  RectBox,
+} from "@/types/pond";
 import type { DomainId, SimulationId } from "@/types/portfolio";
 import { POND_CONFIG } from "../pondConfig";
+import { getTintedSprite } from "./lighting";
 import { clamp, lerp } from "./math";
 
 type RGB = [number, number, number];
@@ -24,6 +30,7 @@ const PAD_HIGHLIGHT_RAMP: RGB[] = [
 const PAD_GLYPHS = ["@", "#", "%", "=", "+", "*", ":", "."] as const;
 
 const padSpriteCache = new Map<string, HTMLCanvasElement>();
+const tintedPadCache = new Map<string, HTMLCanvasElement>();
 const padShadowCache = new Map<string, HTMLCanvasElement>();
 
 function sampleRamp(ramp: RGB[], t: number): string {
@@ -143,7 +150,8 @@ function getPadSprites(
   radius: number,
   notchAngle: number,
   highlighted: boolean,
-  seed: number
+  seed: number,
+  lighting?: PondLightingState
 ): {
   sprite: HTMLCanvasElement;
   shadow: HTMLCanvasElement;
@@ -173,7 +181,11 @@ function getPadSprites(
     padShadowCache.set(key, shadow);
   }
 
-  return { sprite, shadow };
+  const finalSprite = lighting
+    ? getTintedSprite(tintedPadCache, key, sprite, lighting)
+    : sprite;
+
+  return { sprite: finalSprite, shadow };
 }
 
 /**
@@ -476,13 +488,14 @@ export function drawLilyPads(
   nowSec: number,
   presence = 1,
   hideLabelId: string | null = null,
-  shadowDx = 0.85,
-  shadowDy = 1.0,
-  shadowAlpha = 0.44
+  lighting?: PondLightingState
 ) {
   if (typeof document === "undefined" || presence < 0.02) return;
 
   const dipScale = 0.52 + 0.48 * presence;
+  const shadowDx = lighting ? lighting.shadowDx : 0.85;
+  const shadowDy = lighting ? lighting.shadowDy : 1.0;
+  const shadowAlpha = lighting ? lighting.shadowAlpha : 0.44;
 
   for (const pad of pads) {
     const bobScale =
@@ -494,7 +507,8 @@ export function drawLilyPads(
       pad.radius,
       pad.notchAngle,
       pad.highlighted,
-      pad.seed
+      pad.seed,
+      lighting
     );
 
     // 1. Cast shadow onto water & any fish swimming underneath

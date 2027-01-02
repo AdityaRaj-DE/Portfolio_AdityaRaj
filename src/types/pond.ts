@@ -24,6 +24,10 @@ export interface PondLightingState {
   shadowAlpha: number;
   celestialNx: number;
   celestialNy: number;
+  tintRgb: [number, number, number];
+  tintStrength: number;
+  brightness: number;
+  tintKey: string;
   palette: PondWaterPalette;
 }
 
