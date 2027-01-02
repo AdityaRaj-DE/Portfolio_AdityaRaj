@@ -501,7 +501,7 @@ export function stepPondWorld(
     pad.driftPhase += dt * 0.42;
   }
 
-  // Spawn a calm water ripple at each pad whenever a pad group dips or rises
+  // Staggered random dip/rise per lily pad on mood transitions
   if (snapshot.mood !== world.lastPadMood) {
     const prevWasDecor =
       world.lastPadMood === "intro" || world.lastPadMood === "contact";
@@ -510,19 +510,61 @@ export function stepPondWorld(
 
     if (prevWasDecor !== nextIsDecor) {
       for (const pad of world.pads) {
+        pad.transitionDelay = Math.random() * 0.45;
+        pad.ripplePending = true;
+      }
+    }
+    if (world.lastPadMood === "projects" || snapshot.mood === "projects") {
+      for (const pad of world.projectPads) {
+        pad.transitionDelay = Math.random() * 0.48;
+        pad.ripplePending = true;
+      }
+    }
+    world.lastPadMood = snapshot.mood;
+  }
+
+  // Dip decorative lily pads down when Projects labeled pads rise (each at its own staggered time)
+  const targetPadPresence = snapshot.mood === "projects" ? 0 : 1;
+  world.decorativePadPresence = lerp(
+    world.decorativePadPresence,
+    targetPadPresence,
+    Math.min(1, dt * 4.2)
+  );
+  for (const pad of world.pads) {
+    if (pad.presence === undefined) pad.presence = world.decorativePadPresence;
+    if (pad.transitionDelay && pad.transitionDelay > 0) {
+      pad.transitionDelay = Math.max(0, pad.transitionDelay - dt);
+    } else {
+      if (pad.ripplePending) {
+        pad.ripplePending = false;
+        const rising = targetPadPresence > 0.5;
         spawnRipple(
           world,
           pad.x,
           pad.y,
-          nextIsDecor ? 1.2 : 1.05,
-          nextIsDecor ? "emerald" : "water",
-          nextIsDecor ? "ring" : "sink"
+          rising ? 1.2 : 1.05,
+          rising ? "emerald" : "water",
+          rising ? "ring" : "sink"
         );
       }
+      pad.presence = lerp(pad.presence, targetPadPresence, Math.min(1, dt * 5.4));
     }
-    if (world.lastPadMood === "projects" || snapshot.mood === "projects") {
-      const rising = snapshot.mood === "projects";
-      for (const pad of world.projectPads) {
+  }
+
+  const targetProjPresence = snapshot.mood === "projects" ? 1 : 0;
+  world.projectPadPresence = lerp(
+    world.projectPadPresence,
+    targetProjPresence,
+    Math.min(1, dt * 4.2)
+  );
+  for (const pad of world.projectPads) {
+    if (pad.presence === undefined) pad.presence = world.projectPadPresence;
+    if (pad.transitionDelay && pad.transitionDelay > 0) {
+      pad.transitionDelay = Math.max(0, pad.transitionDelay - dt);
+    } else {
+      if (pad.ripplePending) {
+        pad.ripplePending = false;
+        const rising = targetProjPresence > 0.5;
         spawnRipple(
           world,
           pad.x,
@@ -532,22 +574,9 @@ export function stepPondWorld(
           rising ? "ring" : "sink"
         );
       }
+      pad.presence = lerp(pad.presence, targetProjPresence, Math.min(1, dt * 5.4));
     }
-    world.lastPadMood = snapshot.mood;
   }
-
-  // Dip decorative lily pads down when Projects labeled pads rise
-  const targetPadPresence = snapshot.mood === "projects" ? 0 : 1;
-  world.decorativePadPresence = lerp(
-    world.decorativePadPresence,
-    targetPadPresence,
-    Math.min(1, dt * 4.2)
-  );
-  world.projectPadPresence = lerp(
-    world.projectPadPresence,
-    snapshot.mood === "projects" ? 1 : 0,
-    Math.min(1, dt * 4.2)
-  );
 
   const projExcl = getCenterTextExclusion(world.width, world.height, "project");
   const openPadRef =

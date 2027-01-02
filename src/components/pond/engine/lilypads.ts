@@ -490,14 +490,17 @@ export function drawLilyPads(
   hideLabelId: string | null = null,
   lighting?: PondLightingState
 ) {
-  if (typeof document === "undefined" || presence < 0.02) return;
+  if (typeof document === "undefined") return;
 
-  const dipScale = 0.52 + 0.48 * presence;
   const shadowDx = lighting ? lighting.shadowDx : 0.85;
   const shadowDy = lighting ? lighting.shadowDy : 1.0;
   const shadowAlpha = lighting ? lighting.shadowAlpha : 0.44;
 
   for (const pad of pads) {
+    const p = pad.presence ?? presence;
+    if (p < 0.02) continue;
+
+    const dipScale = 0.52 + 0.48 * p;
     const bobScale =
       (1 + Math.sin(nowSec * 0.7 + pad.driftPhase) * 0.015) * dipScale;
     const drawX = pad.x + Math.sin(pad.driftPhase) * 3.2;
@@ -513,7 +516,7 @@ export function drawLilyPads(
 
     // 1. Cast shadow onto water & any fish swimming underneath
     ctx.save();
-    ctx.globalAlpha = shadowAlpha * presence;
+    ctx.globalAlpha = shadowAlpha * p;
     ctx.translate(drawX + shadowDx * 14, drawY + shadowDy * 16);
     ctx.rotate(pad.rotation);
     ctx.scale(bobScale, bobScale);
@@ -522,7 +525,7 @@ export function drawLilyPads(
 
     // 2. High-detail ASCII lily pad sprite
     ctx.save();
-    ctx.globalAlpha = presence;
+    ctx.globalAlpha = p;
     ctx.translate(drawX, drawY);
     ctx.rotate(pad.rotation);
     ctx.scale(bobScale, bobScale);
@@ -532,7 +535,7 @@ export function drawLilyPads(
     // 3. Optional upright monospace label centered on the pad
     if (pad.label && pad.projectId !== hideLabelId) {
       ctx.save();
-      ctx.globalAlpha = presence;
+      ctx.globalAlpha = p;
       const fontSize = Math.max(10, Math.min(13, Math.round(pad.radius * 0.27)));
       ctx.font = `600 ${fontSize}px monospace`;
       ctx.textAlign = "center";

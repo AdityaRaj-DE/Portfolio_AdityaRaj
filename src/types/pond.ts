@@ -177,6 +177,9 @@ export interface LilyPad {
   driftPhase: number;
   seed: number;
   highlighted: boolean;
+  presence?: number;
+  transitionDelay?: number;
+  ripplePending?: boolean;
 }
 
 export interface LightPatch {
